@@ -3,106 +3,356 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>家庭旅遊行程與即時定位系統</title>
+  <title>家庭旅遊行程與即時定位</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    :root {
-      --primary: #1d6fd6;
-      --primary-dark: #1554a3;
-      --bg: #f4f7fb;
-      --card: #ffffff;
-      --text: #1f2937;
-      --muted: #6b7280;
-      --border: #e5e7eb;
-      --success: #0f766e;
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; background: #f4f7fb; color: #1f2937; }
+    header { background: #1d6fd6; color: #fff; padding: 12px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    header h1 { margin: 0; font-size: 17px; }
+    .wrap { max-width: 980px; margin: 16px auto; padding: 0 12px 36px; }
+    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+    .login-card { max-width: 380px; margin: 40px auto; }
+    .row { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; margin-bottom: 8px; background: #fafcff; }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; }
+    .tab { padding: 8px 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-weight: 600; white-space: nowrap; }
+    .tab.active { background: #1d6fd6; color: #fff; border-color: #1d6fd6; }
+    input, select { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 8px; box-sizing: border-box; font-size: 14px; }
+    button { padding: 8px 12px; border-radius: 8px; border: none; background: #1d6fd6; color: #fff; font-weight: 600; cursor: pointer; }
+    button.sec { background: #e2e8f0; color: #1e293b; }
+    .badge { display: inline-block; background: #e0f2fe; color: #0369a1; border-radius: 999px; padding: 2px 8px; font-size: 12px; margin-right: 6px; }
+    .muted { color: #6b7280; font-size: 13px; }
+    .hidden { display: none !important; }
+    #map { height: 320px; width: 100%; border-radius: 8px; margin: 8px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>家庭旅遊行程與即時定位</h1>
+    <div id="topBar" class="hidden">
+      <span id="who"></span>
+      <span id="syncTxt" class="muted" style="color:#dbeafe;margin:0 8px;">連線中...</span>
+      <button class="sec" onclick="toggleAdmin()">後台匯入</button>
+      <button class="sec" onclick="logout()">登出</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div id="loginBox" class="card login-card">
+      <h2 style="margin-top:0;">免帳密快速登入</h2>
+      <label>暱稱</label>
+      <input id="nick" placeholder="例如：爸爸、媽媽" />
+      <label>群組密碼（預設 8888）</label>
+      <input id="pass" value="8888" />
+      <button style="width:100%;" onclick="login()">登入</button>
+    </div>
+
+    <div id="mainBox" class="hidden">
+      <div id="adminBox" class="card hidden">
+        <h3 style="margin-top:0;">後台匯入排定資料</h3>
+        <input id="rName" placeholder="2-1 排定餐廳名稱" />
+        <input id="rTime" placeholder="用餐時段（如 Day 1 12:30）" />
+        <input id="hName" placeholder="3-1 排定住宿名稱" />
+        <input id="hDate" placeholder="入住日期（如 Day 1）" />
+        <input id="tLine" placeholder="4-1 大眾交通路線與時間（如 墾丁快線 09:30 新左營→海生館）" />
+        <button onclick="saveAdmin()">儲存並同步</button>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" data-t="it" onclick="showTab('it')">1. 本日行程</button>
+        <button class="tab" data-t="fd" onclick="showTab('fd')">2. 食</button>
+        <button class="tab" data-t="st" onclick="showTab('st')">3. 住</button>
+        <button class="tab" data-t="tr" onclick="showTab('tr')">4. 行與定位</button>
+        <button class="tab" data-t="sp" onclick="showTab('sp')">5. 附近景點</button>
+      </div>
+
+      <div id="p-it" class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <h2 style="margin:0;">1. 本日行程表</h2>
+          <select id="daySel" style="width:auto;margin:0;" onchange="renderAll()">
+            <option value="Day 1">Day 1</option>
+            <option value="Day 2">Day 2</option>
+            <option value="Day 3">Day 3</option>
+          </select>
+        </div>
+        <div id="itList" style="margin-top:10px;"></div>
+      </div>
+
+      <div id="p-fd" class="card hidden">
+        <h2 style="margin-top:0;">2. 食</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+          <button class="sec" onclick="showFood('b')">2-1 排定餐廳</button>
+          <button class="sec" onclick="showFood('s')">2-2 找尋美食</button>
+          <button class="sec" onclick="showFood('r')">2-3 50KM內隨機推薦</button>
+        </div>
+        <div id="fd-b"></div>
+        <div id="fd-s" class="hidden">
+          <select id="fMode" onchange="renderFoodSearch()">
+            <option value="g4">Google 4星以上 且 1000則評論以上</option>
+            <option value="b500">500碗美食地圖</option>
+          </select>
+          <select id="fCat" onchange="renderFoodSearch()">
+            <option value="全部">全部類別</option>
+            <option value="小吃/在地">小吃/在地</option>
+            <option value="海鮮/合菜">海鮮/合菜</option>
+            <option value="鍋物/燒肉">鍋物/燒肉</option>
+          </select>
+          <select id="fBud" onchange="renderFoodSearch()">
+            <option value="全部">不限預算</option>
+            <option value="300以下">$300以下</option>
+            <option value="300-800">$300-$800</option>
+            <option value="800以上">$800以上</option>
+          </select>
+          <div id="fdSearchList"></div>
+        </div>
+        <div id="fd-r" class="hidden">
+          <p class="muted" id="centerTxt"></p>
+          <button onclick="pick50km()">隨機推薦（目前行程50KM內）</button>
+          <div id="fdRandomBox" style="margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <div id="p-st" class="card hidden">
+        <h2 style="margin-top:0;">3. 住</h2>
+        <div style="display:flex;gap:6px;margin-bottom:10px;">
+          <button class="sec" onclick="showStay('b')">3-1 排定住宿</button>
+          <button class="sec" onclick="showStay('s')">3-2 找尋住宿</button>
+        </div>
+        <div id="st-b"></div>
+        <div id="st-s" class="hidden">
+          <select id="hBud" onchange="renderHotelSearch()">
+            <option value="全部">不限預算</option>
+            <option value="3000以下">$3000以下</option>
+            <option value="3000-6000">$3000-$6000</option>
+            <option value="6000以上">$6000以上</option>
+          </select>
+          <div id="stSearchList"></div>
+        </div>
+      </div>
+
+      <div id="p-tr" class="card hidden">
+        <h2 style="margin-top:0;">4. 行與即時定位</h2>
+        <h3>4-1 大眾交通時間</h3>
+        <div id="trList"></div>
+        <h3>4-2 個人即時位置上傳</h3>
+        <button onclick="uploadLoc()">上傳我目前的位置</button>
+        <span id="locMsg" class="muted" style="margin-left:8px;"></span>
+        <div id="map"></div>
+        <div id="locList"></div>
+      </div>
+
+      <div id="p-sp" class="card hidden">
+        <h2 style="margin-top:0;">5. 附近景點介紹</h2>
+        <div id="spList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD70zzQ1IrQKeTwchqTDHhgkB--0U5WXAs",
+      authDomain: "family-trip-b9ef4.firebaseapp.com",
+      databaseURL: "https://family-trip-b9ef4-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "family-trip-b9ef4",
+      storageBucket: "family-trip-b9ef4.firebasestorage.app",
+      messagingSenderId: "218356135390",
+      appId: "1:218356135390:web:cb4837f1cb7339b3a2d94f",
+      measurementId: "G-12PEP08CN6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const INIT = {
+      itinerary: [
+        { day: "Day 1", time: "09:30", title: "高雄火車站集合出發", addr: "高雄市三民區建國二路318號", lat: 22.6397, lng: 120.3026 },
+        { day: "Day 2", time: "10:00", title: "海生館行程", addr: "屏東縣車城鄉後灣路2號", lat: 22.0434, lng: 120.6996 },
+        { day: "Day 3", time: "09:30", title: "恆春老街走走", addr: "屏東縣恆春鎮中山路", lat: 22.0029, lng: 120.7445 }
+      ],
+      bookedRestaurants: [{ name: "鴨肉珍", time: "Day 1 12:00" }],
+      restaurants: [
+        { name: "港園牛肉麵", rating: 4.3, reviews: 6200, bowl500: false, cat: "小吃/在地", bud: "300以下", addr: "高雄市鹽埕區五福四路103號", lat: 22.6238, lng: 120.2812 },
+        { name: "興隆居", rating: 4.4, reviews: 8900, bowl500: true, cat: "小吃/在地", bud: "300以下", addr: "高雄市前金區六合二路186號", lat: 22.6305, lng: 120.2932 },
+        { name: "海慶海鮮餐廳", rating: 4.2, reviews: 2400, bowl500: true, cat: "海鮮/合菜", bud: "800以上", addr: "高雄市苓雅區自強三路3之1號", lat: 22.6164, lng: 120.2951 },
+        { name: "萬鍋燒鍋物", rating: 4.5, reviews: 1500, bowl500: false, cat: "鍋物/燒肉", bud: "300-800", addr: "高雄市左營區博愛二路", lat: 22.6652, lng: 120.3028 }
+      ],
+      bookedHotels: [{ name: "高雄旅宿", date: "Day 1" }],
+      hotels: [
+        { name: "康橋商旅-站前館", bud: "3000以下", addr: "高雄市三民區建國二路" },
+        { name: "承億酒店", bud: "6000以上", addr: "高雄市前鎮區林森四路189號" },
+        { name: "恆春度假旅店", bud: "3000-6000", addr: "屏東縣恆春鎮省北路" }
+      ],
+      transport: [{ line: "墾丁快線 9189", time: "09:30 新左營 → 海生館" }],
+      spots: [
+        { name: "駁二藝術特區", desc: "適合散步與拍照的藝文特區。", addr: "高雄市鹽埕區大勇路1號" },
+        { name: "國立海洋生物博物館", desc: "海洋生態展示與親子景點。", addr: "屏東縣車城鄉後灣路2號" }
+      ],
+      locations: {}
+    };
+
+    let me = { nick: "", pass: "8888", data: structuredClone(INIT) };
+    let map, layer;
+
+    const gmap = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+    const distKm = (a, b, c, d) => {
+      const r = 6371, p = Math.PI / 180;
+      const x = Math.sin((c - a) * p / 2) ** 2 + Math.cos(a * p) * Math.cos(c * p) * Math.sin((d - b) * p / 2) ** 2;
+      return 2 * r * Math.asin(Math.sqrt(x));
+    };
+
+    window.login = () => {
+      const nick = document.getElementById("nick").value.trim();
+      const pass = document.getElementById("pass").value.trim() || "8888";
+      if (!nick) return alert("請輸入暱稱");
+      me.nick = nick; me.pass = pass;
+      localStorage.setItem("ft_login", JSON.stringify({ nick, pass }));
+      document.getElementById("loginBox").classList.add("hidden");
+      document.getElementById("mainBox").classList.remove("hidden");
+      document.getElementById("topBar").classList.remove("hidden");
+      document.getElementById("who").textContent = `${nick}（群組 ${pass}）`;
+      if (!map) {
+        map = L.map("map").setView([22.6397, 120.3026], 11);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OSM" }).addTo(map);
+        layer = L.layerGroup().addTo(map);
+      }
+      const r = ref(db, `trips/${encodeURIComponent(pass)}`);
+      onValue(r, (snap) => {
+        if (snap.exists()) {
+          me.data = { ...structuredClone(INIT), ...snap.val() };
+          document.getElementById("syncTxt").textContent = "已連線同步";
+        } else {
+          set(r, me.data).catch(() => {});
+          document.getElementById("syncTxt").textContent = "已建立行程";
+        }
+        renderAll();
+      });
+      renderAll();
+    };
+
+    window.logout = () => { localStorage.removeItem("ft_login"); location.reload(); };
+    window.toggleAdmin = () => document.getElementById("adminBox").classList.toggle("hidden");
+
+    window.saveAdmin = () => {
+      const rName = document.getElementById("rName").value.trim();
+      const rTime = document.getElementById("rTime").value.trim();
+      if (rName) me.data.bookedRestaurants.push({ name: rName, time: rTime || "已排定" });
+      const hName = document.getElementById("hName").value.trim();
+      const hDate = document.getElementById("hDate").value.trim();
+      if (hName) me.data.bookedHotels.push({ name: hName, date: hDate || "已排定" });
+      const tLine = document.getElementById("tLine").value.trim();
+      if (tLine) me.data.transport.push({ line: tLine, time: "" });
+      set(ref(db, `trips/${encodeURIComponent(me.pass)}`), me.data).catch(() => {});
+      ["rName","rTime","hName","hDate","tLine"].forEach(id => document.getElementById(id).value = "");
+      renderAll();
+      alert("已儲存");
+    };
+
+    window.showTab = (t) => {
+      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.t === t));
+      ["it","fd","st","tr","sp"].forEach(id => document.getElementById("p-" + id).classList.toggle("hidden", id !== t));
+      if (t === "tr" && map) setTimeout(() => map.invalidateSize(), 120);
+    };
+
+    window.showFood = (s) => ["b","s","r"].forEach(x => document.getElementById("fd-" + x).classList.toggle("hidden", x !== s));
+    window.showStay = (s) => ["b","s"].forEach(x => document.getElementById("st-" + x).classList.toggle("hidden", x !== s));
+
+    window.renderFoodSearch = () => {
+      const mode = document.getElementById("fMode").value;
+      const cat = document.getElementById("fCat").value;
+      const bud = document.getElementById("fBud").value;
+      const list = (me.data.restaurants || []).filter(r =>
+        (mode === "b500" ? r.bowl500 : (r.rating >= 4 && r.reviews >= 1000)) &&
+        (cat === "全部" || r.cat === cat) &&
+        (bud === "全部" || r.bud === bud)
+      );
+      document.getElementById("fdSearchList").innerHTML = list.length ? list.map(r =>
+        `<div class="row"><strong>${r.name}</strong> <span class="badge">${r.rating}★ (${r.reviews})</span>${r.bowl500?'<span class="badge">500碗</span>':''}<span class="badge">${r.bud}</span><div class="muted">${r.addr}</div><a href="${gmap(r.addr)}" target="_blank">地圖</a></div>`
+      ).join("") : `<p class="muted">無符合餐廳</p>`;
+    };
+
+    window.pick50km = () => {
+      const day = document.getElementById("daySel").value;
+      const center = (me.data.itinerary || []).find(x => x.day === day) || me.data.itinerary[0];
+      document.getElementById("centerTxt").textContent = `中心：${center.title}（50KM內）`;
+      const near = (me.data.restaurants || [])
+        .map(r => ({ ...r, d: distKm(center.lat, center.lng, r.lat, r.lng) }))
+        .filter(r => r.d <= 50);
+      const box = document.getElementById("fdRandomBox");
+      if (!near.length) return box.innerHTML = `<p class="muted">50KM內無候選餐廳</p>`;
+      const pick = near[Math.floor(Math.random() * near.length)];
+      box.innerHTML = `<div class="row"><span class="badge">${pick.d.toFixed(1)} km</span><strong>${pick.name}</strong><div class="muted">${pick.addr}</div><a href="${gmap(pick.addr)}" target="_blank">地圖</a></div>`;
+    };
+
+    window.renderHotelSearch = () => {
+      const bud = document.getElementById("hBud").value;
+      const list = (me.data.hotels || []).filter(h => bud === "全部" || h.bud === bud);
+      document.getElementById("stSearchList").innerHTML = list.length ? list.map(h =>
+        `<div class="row"><strong>${h.name}</strong> <span class="badge">${h.bud}</span><div class="muted">${h.addr}</div><a href="${gmap(h.addr)}" target="_blank">地圖</a></div>`
+      ).join("") : `<p class="muted">無符合住宿</p>`;
+    };
+
+    window.uploadLoc = () => {
+      if (!navigator.geolocation) return alert("不支援定位");
+      document.getElementById("locMsg").textContent = "定位中...";
+      navigator.geolocation.getCurrentPosition(pos => {
+        me.data.locations = me.data.locations || {};
+        me.data.locations[me.nick] = {
+          nick: me.nick,
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          time: new Date().toLocaleTimeString("zh-TW", { hour12: false })
+        };
+        set(ref(db, `trips/${encodeURIComponent(me.pass)}`), me.data).catch(() => {});
+        document.getElementById("locMsg").textContent = "已上傳位置";
+        renderLoc();
+      }, err => { document.getElementById("locMsg").textContent = err.message; });
+    };
+
+    function renderLoc() {
+      const locs = Object.values(me.data.locations || {});
+      if (layer) {
+        layer.clearLayers();
+        locs.forEach(m => L.marker([m.lat, m.lng]).bindPopup(`${m.nick} (${m.time})`).addTo(layer));
+        if (locs.length) map.setView([locs[locs.length - 1].lat, locs[locs.length - 1].lng], 13);
+      }
+      document.getElementById("locList").innerHTML = locs.length ? locs.map(m =>
+        `<div class="row"><strong>${m.nick}</strong> <span class="muted">${m.time} (${m.lat.toFixed(4)}, ${m.lng.toFixed(4)})</span></div>`
+      ).join("") : `<p class="muted">尚無位置資料</p>`;
     }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
+
+    function renderAll() {
+      const day = document.getElementById("daySel").value;
+      const it = (me.data.itinerary || []).filter(x => x.day === day);
+      document.getElementById("itList").innerHTML = it.map(x =>
+        `<div class="row"><span class="badge">${x.time}</span><strong>${x.title}</strong><div class="muted">${x.addr}</div><a href="${gmap(x.addr)}" target="_blank">地圖</a></div>`
+      ).join("") || `<p class="muted">無行程</p>`;
+      document.getElementById("fd-b").innerHTML = (me.data.bookedRestaurants || []).map(r =>
+        `<div class="row"><span class="badge">${r.time||""}</span><strong>${r.name}</strong></div>`
+      ).join("") || `<p class="muted">無排定餐廳</p>`;
+      document.getElementById("st-b").innerHTML = (me.data.bookedHotels || []).map(h =>
+        `<div class="row"><span class="badge">${h.date||""}</span><strong>${h.name}</strong></div>`
+      ).join("") || `<p class="muted">無排定住宿</p>`;
+      document.getElementById("trList").innerHTML = (me.data.transport || []).map(t =>
+        `<div class="row"><strong>${t.line}</strong> ${t.time}</div>`
+      ).join("") || `<p class="muted">無交通資料</p>`;
+      document.getElementById("spList").innerHTML = (me.data.spots || []).map(s =>
+        `<div class="row"><strong>${s.name}</strong><div class="muted">${s.desc}</div><div class="muted">${s.addr}</div><a href="${gmap(s.addr)}" target="_blank">地圖</a></div>`
+      ).join("");
+      renderFoodSearch();
+      renderHotelSearch();
+      renderLoc();
     }
-    header {
-      background: var(--primary);
-      color: #fff;
-      padding: 14px 18px;
-      position: sticky;
-      top: 0;
-      z-index: 1000;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+
+    const saved = localStorage.getItem("ft_login");
+    if (saved) {
+      try {
+        const s = JSON.parse(saved);
+        if (s.nick) { document.getElementById("nick").value = s.nick; document.getElementById("pass").value = s.pass || "8888"; window.login(); }
+      } catch (_) {}
     }
-    header h1 { margin: 0; font-size: 18px; }
-    .header-meta { font-size: 13px; opacity: 0.95; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .btn {
-      border: none;
-      border-radius: 8px;
-      padding: 8px 14px;
-      font-size: 14px;
-      cursor: pointer;
-      font-weight: 600;
-      background: var(--primary);
-      color: #fff;
-    }
-    .btn:hover { background: var(--primary-dark); }
-    .btn-light { background: #ffffff; color: var(--primary); }
-    .btn-light:hover { background: #eff6ff; }
-    .btn-outline { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
-    .btn-sm { padding: 5px 10px; font-size: 12px; }
-    .container { max-width: 1040px; margin: 18px auto; padding: 0 14px 40px; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 14px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    }
-    .login-box { max-width: 420px; margin: 48px auto; }
-    .form-group { margin-bottom: 12px; }
-    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
-    input, select, textarea {
-      width: 100%;
-      padding: 9px 11px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      font-size: 14px;
-      font-family: inherit;
-    }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 6px;
-      margin-bottom: 14px;
-    }
-    .tab-btn {
-      padding: 9px 14px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--text);
-      font-weight: 600;
-      font-size: 14px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .sub-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-    .item-row {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      margin-bottom: 10px;
-      background: #fafcff;
-    }
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
+  </script>
+</body>
+</html>
