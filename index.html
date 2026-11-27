@@ -10,7 +10,7 @@
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; background: #f4f7fb; color: #1f2937; }
     header { background: #1d6fd6; color: #fff; padding: 12px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
     header h1 { margin: 0; font-size: 17px; }
-    .wrap { max-width: 980px; margin: 16px auto; padding: 0 12px 36px; }
+    .wrap { max-width: 980px; margin: 16px auto; padding: 0 12px 40px; }
     .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
     .login-card { max-width: 380px; margin: 40px auto; }
     .row { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; margin-bottom: 8px; background: #fafcff; }
@@ -18,12 +18,15 @@
     .tab { padding: 8px 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-weight: 600; white-space: nowrap; }
     .tab.active { background: #1d6fd6; color: #fff; border-color: #1d6fd6; }
     input, select { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 8px; box-sizing: border-box; font-size: 14px; }
-    button { padding: 8px 12px; border-radius: 8px; border: none; background: #1d6fd6; color: #fff; font-weight: 600; cursor: pointer; }
+    button { padding: 7px 12px; border-radius: 8px; border: none; background: #1d6fd6; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; }
     button.sec { background: #e2e8f0; color: #1e293b; }
-    .badge { display: inline-block; background: #e0f2fe; color: #0369a1; border-radius: 999px; padding: 2px 8px; font-size: 12px; margin-right: 6px; }
+    button.del { background: #fee2e2; color: #b91c1c; }
+    .badge { display: inline-block; background: #e0f2fe; color: #0369a1; border-radius: 999px; padding: 2px 8px; font-size: 12px; margin-right: 6px; font-weight: 600; }
     .muted { color: #6b7280; font-size: 13px; }
     .hidden { display: none !important; }
     #map { height: 320px; width: 100%; border-radius: 8px; margin: 8px 0; }
+    .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+    .edit-box { background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 8px; padding: 10px; margin-bottom: 8px; }
   </style>
 </head>
 <body>
@@ -32,7 +35,7 @@
     <div id="topBar" class="hidden">
       <span id="who"></span>
       <span id="syncTxt" class="muted" style="color:#dbeafe;margin:0 8px;">連線中...</span>
-      <button class="sec" onclick="toggleAdmin()">後台匯入</button>
+      <button class="sec" onclick="toggleAdmin()">後台資料管理</button>
       <button class="sec" onclick="logout()">登出</button>
     </div>
   </header>
@@ -48,14 +51,19 @@
     </div>
 
     <div id="mainBox" class="hidden">
-      <div id="adminBox" class="card hidden">
-        <h3 style="margin-top:0;">後台匯入排定資料</h3>
-        <input id="rName" placeholder="2-1 排定餐廳名稱" />
-        <input id="rTime" placeholder="用餐時段（如 Day 1 12:30）" />
-        <input id="hName" placeholder="3-1 排定住宿名稱" />
-        <input id="hDate" placeholder="入住日期（如 Day 1）" />
-        <input id="tLine" placeholder="4-1 大眾交通路線與時間（如 墾丁快線 09:30 新左營→海生館）" />
-        <button onclick="saveAdmin()">儲存並同步</button>
+      <!-- 全新友善後台資料管理 -->
+      <div id="adminBox" class="card hidden" style="border:2px solid #1d6fd6;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;">後台資料管理（直接新增 / 修改 / 刪除）</h3>
+          <button class="sec" onclick="toggleAdmin()">關閉</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+          <button class="sec" onclick="switchAdminCat('itinerary')">管理行程表</button>
+          <button class="sec" onclick="switchAdminCat('transport')">管理大眾交通</button>
+          <button class="sec" onclick="switchAdminCat('bookedRestaurants')">管理排定餐廳</button>
+          <button class="sec" onclick="switchAdminCat('bookedHotels')">管理排定住宿</button>
+        </div>
+        <div id="adminEditorArea"></div>
       </div>
 
       <div class="tabs">
@@ -66,18 +74,20 @@
         <button class="tab" data-t="sp" onclick="showTab('sp')">5. 附近景點</button>
       </div>
 
+      <!-- 1. 本日行程 -->
       <div id="p-it" class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <h2 style="margin:0;">1. 本日行程表</h2>
-          <select id="daySel" style="width:auto;margin:0;" onchange="renderAll()">
-            <option value="Day 1">Day 1</option>
-            <option value="Day 2">Day 2</option>
-            <option value="Day 3">Day 3</option>
+          <select id="daySel" style="width:auto;margin:0;" onchange="onDayChange()">
+            <option value="Day 1">Day 1（12/5 台北→台南）</option>
+            <option value="Day 2">Day 2（12/6 台南→海生館）</option>
+            <option value="Day 3">Day 3（12/7 海生館→台北）</option>
           </select>
         </div>
         <div id="itList" style="margin-top:10px;"></div>
       </div>
 
+      <!-- 2. 食 -->
       <div id="p-fd" class="card hidden">
         <h2 style="margin-top:0;">2. 食</h2>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
@@ -87,22 +97,24 @@
         </div>
         <div id="fd-b"></div>
         <div id="fd-s" class="hidden">
-          <select id="fMode" onchange="renderFoodSearch()">
-            <option value="g4">Google 4星以上 且 1000則評論以上</option>
-            <option value="b500">500碗美食地圖</option>
-          </select>
-          <select id="fCat" onchange="renderFoodSearch()">
-            <option value="全部">全部類別</option>
-            <option value="小吃/在地">小吃/在地</option>
-            <option value="海鮮/合菜">海鮮/合菜</option>
-            <option value="鍋物/燒肉">鍋物/燒肉</option>
-          </select>
-          <select id="fBud" onchange="renderFoodSearch()">
-            <option value="全部">不限預算</option>
-            <option value="300以下">$300以下</option>
-            <option value="300-800">$300-$800</option>
-            <option value="800以上">$800以上</option>
-          </select>
+          <div class="admin-grid">
+            <select id="fMode" onchange="renderFoodSearch()">
+              <option value="g4">Google 4星以上 且 1000則評論以上</option>
+              <option value="b500">500碗美食地圖</option>
+            </select>
+            <select id="fCat" onchange="renderFoodSearch()">
+              <option value="全部">全部類別</option>
+              <option value="小吃/在地">小吃/在地</option>
+              <option value="海鮮/合菜">海鮮/合菜</option>
+              <option value="鍋物/燒肉">鍋物/燒肉</option>
+            </select>
+            <select id="fBud" onchange="renderFoodSearch()">
+              <option value="全部">不限預算</option>
+              <option value="300以下">$300以下</option>
+              <option value="300-800">$300-$800</option>
+              <option value="800以上">$800以上</option>
+            </select>
+          </div>
           <div id="fdSearchList"></div>
         </div>
         <div id="fd-r" class="hidden">
@@ -112,6 +124,7 @@
         </div>
       </div>
 
+      <!-- 3. 住 -->
       <div id="p-st" class="card hidden">
         <h2 style="margin-top:0;">3. 住</h2>
         <div style="display:flex;gap:6px;margin-bottom:10px;">
@@ -130,8 +143,17 @@
         </div>
       </div>
 
+      <!-- 4. 行與定位 -->
       <div id="p-tr" class="card hidden">
-        <h2 style="margin-top:0;">4. 行與即時定位</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h2 style="margin:0;">4. 行與即時定位</h2>
+          <select id="trDaySel" style="width:auto;margin:0;" onchange="renderTransport()">
+            <option value="ALL">顯示全部天數交通</option>
+            <option value="Day 1">只看 Day 1（12/5）</option>
+            <option value="Day 2">只看 Day 2（12/6）</option>
+            <option value="Day 3">只看 Day 3（12/7）</option>
+          </select>
+        </div>
         <h3>4-1 大眾交通時間</h3>
         <div id="trList"></div>
         <h3>4-2 個人即時位置上傳</h3>
@@ -141,6 +163,7 @@
         <div id="locList"></div>
       </div>
 
+      <!-- 5. 附近景點 -->
       <div id="p-sp" class="card hidden">
         <h2 style="margin-top:0;">5. 附近景點介紹</h2>
         <div id="spList"></div>
@@ -168,32 +191,47 @@
 
     const INIT = {
       itinerary: [
-        { day: "Day 1", time: "09:30", title: "高雄火車站集合出發", addr: "高雄市三民區建國二路318號", lat: 22.6397, lng: 120.3026 },
-        { day: "Day 2", time: "10:00", title: "海生館行程", addr: "屏東縣車城鄉後灣路2號", lat: 22.0434, lng: 120.6996 },
-        { day: "Day 3", time: "09:30", title: "恆春老街走走", addr: "屏東縣恆春鎮中山路", lat: 22.0029, lng: 120.7445 }
+        { day: "Day 1", time: "13:51", title: "台北車站出發 → 17:22 抵達台南車站（自強3000 165車次｜7車26、27、28）", addr: "台南車站", lat: 22.9971, lng: 120.2129 },
+        { day: "Day 1", time: "18:00", title: "入住台南嘉樂行旅 & 台南市區晚餐", addr: "台南市北區成功路2號13樓之1", lat: 22.9985, lng: 120.2111 },
+        { day: "Day 2", time: "09:23", title: "台南車站出發 → 09:47 抵達新左營（自強3000 191車次｜3車5、9、11）", addr: "新左營車站", lat: 22.6873, lng: 120.3075 },
+        { day: "Day 2", time: "10:30", title: "高鐵左營站轉乘墾丁快線 → 約 12:19 抵達海生館轉乘站", addr: "屏東縣車城鄉後灣路2號", lat: 22.0434, lng: 120.6996 },
+        { day: "Day 3", time: "10:31", title: "海生館轉乘站搭墾丁快線 → 11:20 抵達枋寮站", addr: "枋寮車站", lat: 22.3680, lng: 120.5951 },
+        { day: "Day 3", time: "13:23", title: "枋寮出發 → 18:15 抵達台北車站（自強3000 132車次｜12車18、20、23）", addr: "台北車站", lat: 25.0478, lng: 121.5170 }
       ],
-      bookedRestaurants: [{ name: "鴨肉珍", time: "Day 1 12:00" }],
+      bookedRestaurants: [{ name: "台南在地晚餐（待排定）", time: "Day 1 18:30" }],
       restaurants: [
-        { name: "港園牛肉麵", rating: 4.3, reviews: 6200, bowl500: false, cat: "小吃/在地", bud: "300以下", addr: "高雄市鹽埕區五福四路103號", lat: 22.6238, lng: 120.2812 },
-        { name: "興隆居", rating: 4.4, reviews: 8900, bowl500: true, cat: "小吃/在地", bud: "300以下", addr: "高雄市前金區六合二路186號", lat: 22.6305, lng: 120.2932 },
-        { name: "海慶海鮮餐廳", rating: 4.2, reviews: 2400, bowl500: true, cat: "海鮮/合菜", bud: "800以上", addr: "高雄市苓雅區自強三路3之1號", lat: 22.6164, lng: 120.2951 },
-        { name: "萬鍋燒鍋物", rating: 4.5, reviews: 1500, bowl500: false, cat: "鍋物/燒肉", bud: "300-800", addr: "高雄市左營區博愛二路", lat: 22.6652, lng: 120.3028 }
+        { name: "阿堂鹹粥", rating: 4.1, reviews: 8500, bowl500: true, cat: "小吃/在地", bud: "300以下", addr: "台南市中西區西門路一段728號", lat: 22.9904, lng: 120.1976 },
+        { name: "文章牛肉湯 安平總店", rating: 4.4, reviews: 18000, bowl500: true, cat: "小吃/在地", bud: "300以下", addr: "台南市安平區安平路300號", lat: 22.9986, lng: 120.1684 },
+        { name: "阿霞飯店", rating: 4.3, reviews: 5200, bowl500: true, cat: "海鮮/合菜", bud: "800以上", addr: "台南市中西區忠義路二段84巷7號", lat: 22.9935, lng: 120.2036 },
+        { name: "車城正黃家綠豆蒜", rating: 4.3, reviews: 4600, bowl500: false, cat: "小吃/在地", bud: "300以下", addr: "屏東縣車城鄉福安路3之36號", lat: 22.0736, lng: 120.7135 },
+        { name: "阿利海產", rating: 4.2, reviews: 3800, bowl500: false, cat: "海鮮/合菜", bud: "300-800", addr: "屏東縣恆春鎮砂尾路20-1號", lat: 21.9565, lng: 120.7358 }
       ],
-      bookedHotels: [{ name: "高雄旅宿", date: "Day 1" }],
+      bookedHotels: [
+        { name: "台南 嘉樂行旅（台南市北區成功路2號13樓之1）", date: "12/5 (Day 1)" },
+        { name: "墾丁 國立海洋生物博物館（夜宿海生館）", date: "12/6 (Day 2)" }
+      ],
       hotels: [
-        { name: "康橋商旅-站前館", bud: "3000以下", addr: "高雄市三民區建國二路" },
-        { name: "承億酒店", bud: "6000以上", addr: "高雄市前鎮區林森四路189號" },
-        { name: "恆春度假旅店", bud: "3000-6000", addr: "屏東縣恆春鎮省北路" }
+        { name: "台南 嘉樂行旅", bud: "3000以下", addr: "台南市北區成功路2號13樓之1" },
+        { name: "台南晶英酒店", bud: "6000以上", addr: "台南市中西區和意路1號" },
+        { name: "墾丁 國立海洋生物博物館", bud: "3000-6000", addr: "屏東縣車城鄉後灣路2號" }
       ],
-      transport: [{ line: "墾丁快線 9189", time: "09:30 新左營 → 海生館" }],
+      transport: [
+        { day: "Day 1", line: "12/5 台鐵 自強(3000) 165車次（七堵→臺東）｜座位：7車26、27、28", time: "13:51 台北車站 → 17:22 台南車站（行駛 3小時31分）" },
+        { day: "Day 2", line: "12/6 台鐵 自強(3000) 191車次（臺中→潮州）｜座位：3車5、9、11", time: "09:23 台南車站 → 09:47 新左營（行駛 24分）" },
+        { day: "Day 2", line: "12/6 備案 台鐵 自強(3000) 161車次（南港→臺東）", time: "09:54 台南車站 → 10:18 新左營（行駛 24分）" },
+        { day: "Day 2", line: "12/6 墾丁快線（高鐵左營站→海生館轉乘站）", time: "班次4 09:30發→11:19到｜班次5 10:00發→11:49到｜班次6 10:30發→12:19到｜班次7 11:00發→12:49到" },
+        { day: "Day 3", line: "12/7 墾丁快線（海生館轉乘站→枋寮站）", time: "班次4 10:01發→10:50到｜班次5 10:31發→11:20到｜班次6 11:01發→11:50到｜班次7 11:31發→12:20到" },
+        { day: "Day 3", line: "12/7 台鐵 自強(3000) 132車次（枋寮→七堵）｜座位：12車18、20、23", time: "13:23 枋寮 → 18:15 台北車站（行駛 4小時52分）" }
+      ],
       spots: [
-        { name: "駁二藝術特區", desc: "適合散步與拍照的藝文特區。", addr: "高雄市鹽埕區大勇路1號" },
-        { name: "國立海洋生物博物館", desc: "海洋生態展示與親子景點。", addr: "屏東縣車城鄉後灣路2號" }
+        { name: "赤崁樓 & 台南北區周邊", desc: "距離台南車站與嘉樂行旅步行可達，適合第一天傍晚散步與吃小吃。", addr: "台南市中西區民族路二段212號" },
+        { name: "國立海洋生物博物館", desc: "台灣水域館、珊瑚王國館與世界水域館，12/6 夜宿體驗重點行程。", addr: "屏東縣車城鄉後灣路2號" },
+        { name: "車城福安宮", desc: "鄰近海生館轉乘站，可順道參拜與品嚐在地綠豆蒜。", addr: "屏東縣車城鄉福安路51號" }
       ],
       locations: {}
     };
 
-    let me = { nick: "", pass: "8888", data: structuredClone(INIT) };
+    let me = { nick: "", pass: "8888", data: structuredClone(INIT), adminCat: "itinerary" };
     let map, layer;
 
     const gmap = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
@@ -202,6 +240,19 @@
       const x = Math.sin((c - a) * p / 2) ** 2 + Math.cos(a * p) * Math.cos(c * p) * Math.sin((d - b) * p / 2) ** 2;
       return 2 * r * Math.asin(Math.sqrt(x));
     };
+
+    function syncToFirebase() {
+      set(ref(db, `trips/${encodeURIComponent(me.pass)}`), me.data).catch(() => {});
+    }
+
+    function detectDay(item) {
+      if (item.day) return item.day;
+      const txt = `${item.line || ""} ${item.time || ""}`;
+      if (txt.includes("12/5")) return "Day 1";
+      if (txt.includes("12/6")) return "Day 2";
+      if (txt.includes("12/7")) return "Day 3";
+      return "Day 1";
+    }
 
     window.login = () => {
       const nick = document.getElementById("nick").value.trim();
@@ -214,40 +265,218 @@
       document.getElementById("topBar").classList.remove("hidden");
       document.getElementById("who").textContent = `${nick}（群組 ${pass}）`;
       if (!map) {
-        map = L.map("map").setView([22.6397, 120.3026], 11);
+        map = L.map("map").setView([22.9971, 120.2129], 11);
         L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OSM" }).addTo(map);
         layer = L.layerGroup().addTo(map);
       }
       const r = ref(db, `trips/${encodeURIComponent(pass)}`);
       onValue(r, (snap) => {
         if (snap.exists()) {
-          me.data = { ...structuredClone(INIT), ...snap.val() };
+          const val = snap.val();
+          me.data = {
+            ...structuredClone(INIT),
+            ...val,
+            itinerary: Array.isArray(val.itinerary) ? val.itinerary : structuredClone(INIT.itinerary),
+            transport: Array.isArray(val.transport) ? val.transport : structuredClone(INIT.transport),
+            bookedRestaurants: Array.isArray(val.bookedRestaurants) ? val.bookedRestaurants : [],
+            bookedHotels: Array.isArray(val.bookedHotels) ? val.bookedHotels : []
+          };
           document.getElementById("syncTxt").textContent = "已連線同步";
         } else {
-          set(r, me.data).catch(() => {});
-          document.getElementById("syncTxt").textContent = "已建立行程";
+          syncToFirebase();
+          document.getElementById("syncTxt").textContent = "已初始化資料";
         }
         renderAll();
+        if (!document.getElementById("adminBox").classList.contains("hidden")) renderAdminEditor();
       });
       renderAll();
     };
 
     window.logout = () => { localStorage.removeItem("ft_login"); location.reload(); };
-    window.toggleAdmin = () => document.getElementById("adminBox").classList.toggle("hidden");
+    window.toggleAdmin = () => {
+      const box = document.getElementById("adminBox");
+      box.classList.toggle("hidden");
+      if (!box.classList.contains("hidden")) renderAdminEditor();
+    };
 
-    window.saveAdmin = () => {
-      const rName = document.getElementById("rName").value.trim();
-      const rTime = document.getElementById("rTime").value.trim();
-      if (rName) me.data.bookedRestaurants.push({ name: rName, time: rTime || "已排定" });
-      const hName = document.getElementById("hName").value.trim();
-      const hDate = document.getElementById("hDate").value.trim();
-      if (hName) me.data.bookedHotels.push({ name: hName, date: hDate || "已排定" });
-      const tLine = document.getElementById("tLine").value.trim();
-      if (tLine) me.data.transport.push({ line: tLine, time: "" });
-      set(ref(db, `trips/${encodeURIComponent(me.pass)}`), me.data).catch(() => {});
-      ["rName","rTime","hName","hDate","tLine"].forEach(id => document.getElementById(id).value = "");
+    window.switchAdminCat = (cat) => {
+      me.adminCat = cat;
+      renderAdminEditor();
+    };
+
+    window.renderAdminEditor = () => {
+      const cat = me.adminCat;
+      const area = document.getElementById("adminEditorArea");
+      if (cat === "itinerary") {
+        const list = me.data.itinerary || [];
+        area.innerHTML = `
+          <h4>新增行程</h4>
+          <div class="admin-grid">
+            <select id="addItDay"><option value="Day 1">Day 1 (12/5)</option><option value="Day 2">Day 2 (12/6)</option><option value="Day 3">Day 3 (12/7)</option></select>
+            <input id="addItTime" placeholder="時間（如 14:30）" />
+            <input id="addItTitle" placeholder="行程內容" />
+            <input id="addItAddr" placeholder="地點/地址" />
+          </div>
+          <button onclick="addItItem()">+ 新增此筆行程</button>
+          <h4 style="margin-top:14px;">現有行程列表（可直接修改後按儲存）</h4>
+          ${list.map((x, i) => `
+            <div class="edit-box">
+              <div class="admin-grid">
+                <select id="itDay_${i}">
+                  <option value="Day 1" ${x.day==="Day 1"?"selected":""}>Day 1</option>
+                  <option value="Day 2" ${x.day==="Day 2"?"selected":""}>Day 2</option>
+                  <option value="Day 3" ${x.day==="Day 3"?"selected":""}>Day 3</option>
+                </select>
+                <input id="itTime_${i}" value="${x.time || ""}" />
+                <input id="itTitle_${i}" value="${x.title || ""}" />
+                <input id="itAddr_${i}" value="${x.addr || ""}" />
+              </div>
+              <button onclick="updateItItem(${i})">儲存修改</button>
+              <button class="del" onclick="delItem('itinerary', ${i})">刪除</button>
+            </div>
+          `).join("")}
+        `;
+      } else if (cat === "transport") {
+        const list = me.data.transport || [];
+        area.innerHTML = `
+          <h4>新增大眾交通班次</h4>
+          <div class="admin-grid">
+            <select id="addTrDay"><option value="Day 1">Day 1 (12/5)</option><option value="Day 2">Day 2 (12/6)</option><option value="Day 3">Day 3 (12/7)</option></select>
+            <input id="addTrLine" placeholder="車次/路線與座位" />
+            <input id="addTrTime" placeholder="發車與抵達時間" />
+          </div>
+          <button onclick="addTrItem()">+ 新增此筆交通</button>
+          <h4 style="margin-top:14px;">現有大眾交通列表</h4>
+          ${list.map((t, i) => {
+            const d = detectDay(t);
+            return `
+            <div class="edit-box">
+              <div class="admin-grid">
+                <select id="trDay_${i}">
+                  <option value="Day 1" ${d==="Day 1"?"selected":""}>Day 1</option>
+                  <option value="Day 2" ${d==="Day 2"?"selected":""}>Day 2</option>
+                  <option value="Day 3" ${d==="Day 3"?"selected":""}>Day 3</option>
+                </select>
+                <input id="trLine_${i}" value="${t.line || ""}" />
+                <input id="trTime_${i}" value="${t.time || ""}" />
+              </div>
+              <button onclick="updateTrItem(${i})">儲存修改</button>
+              <button class="del" onclick="delItem('transport', ${i})">刪除</button>
+            </div>`;
+          }).join("")}
+        `;
+      } else if (cat === "bookedRestaurants") {
+        const list = me.data.bookedRestaurants || [];
+        area.innerHTML = `
+          <h4>新增排定餐廳</h4>
+          <div class="admin-grid">
+            <input id="addRName" placeholder="餐廳名稱" />
+            <input id="addRTime" placeholder="用餐時段（如 Day 1 18:30）" />
+          </div>
+          <button onclick="addSimple('bookedRestaurants','name','addRName','time','addRTime')">+ 新增餐廳</button>
+          <h4 style="margin-top:14px;">現有排定餐廳</h4>
+          ${list.map((r, i) => `
+            <div class="edit-box">
+              <div class="admin-grid">
+                <input id="rName_${i}" value="${r.name || ""}" />
+                <input id="rTime_${i}" value="${r.time || ""}" />
+              </div>
+              <button onclick="updateSimple('bookedRestaurants',${i},'name','rName_${i}','time','rTime_${i}')">儲存修改</button>
+              <button class="del" onclick="delItem('bookedRestaurants', ${i})">刪除</button>
+            </div>
+          `).join("")}
+        `;
+      } else if (cat === "bookedHotels") {
+        const list = me.data.bookedHotels || [];
+        area.innerHTML = `
+          <h4>新增排定住宿</h4>
+          <div class="admin-grid">
+            <input id="addHName" placeholder="飯店名稱與地址" />
+            <input id="addHDate" placeholder="入住日期（如 12/5 Day 1）" />
+          </div>
+          <button onclick="addSimple('bookedHotels','name','addHName','date','addHDate')">+ 新增住宿</button>
+          <h4 style="margin-top:14px;">現有排定住宿</h4>
+          ${list.map((h, i) => `
+            <div class="edit-box">
+              <div class="admin-grid">
+                <input id="hName_${i}" value="${h.name || ""}" />
+                <input id="hDate_${i}" value="${h.date || ""}" />
+              </div>
+              <button onclick="updateSimple('bookedHotels',${i},'name','hName_${i}','date','hDate_${i}')">儲存修改</button>
+              <button class="del" onclick="delItem('bookedHotels', ${i})">刪除</button>
+            </div>
+          `).join("")}
+        `;
+      }
+    };
+
+    window.addItItem = () => {
+      const title = document.getElementById("addItTitle").value.trim();
+      if (!title) return alert("請填寫行程內容");
+      me.data.itinerary.push({
+        day: document.getElementById("addItDay").value,
+        time: document.getElementById("addItTime").value.trim() || "09:00",
+        title,
+        addr: document.getElementById("addItAddr").value.trim(),
+        lat: 22.9971,
+        lng: 120.2129
+      });
+      syncToFirebase(); renderAll(); renderAdminEditor();
+    };
+
+    window.updateItItem = (i) => {
+      me.data.itinerary[i] = {
+        ...me.data.itinerary[i],
+        day: document.getElementById(`itDay_${i}`).value,
+        time: document.getElementById(`itTime_${i}`).value.trim(),
+        title: document.getElementById(`itTitle_${i}`).value.trim(),
+        addr: document.getElementById(`itAddr_${i}`).value.trim()
+      };
+      syncToFirebase(); renderAll(); alert("已更新");
+    };
+
+    window.addTrItem = () => {
+      const line = document.getElementById("addTrLine").value.trim();
+      if (!line) return alert("請填寫車次或路線");
+      me.data.transport.push({
+        day: document.getElementById("addTrDay").value,
+        line,
+        time: document.getElementById("addTrTime").value.trim()
+      });
+      syncToFirebase(); renderAll(); renderAdminEditor();
+    };
+
+    window.updateTrItem = (i) => {
+      me.data.transport[i] = {
+        day: document.getElementById(`trDay_${i}`).value,
+        line: document.getElementById(`trLine_${i}`).value.trim(),
+        time: document.getElementById(`trTime_${i}`).value.trim()
+      };
+      syncToFirebase(); renderAll(); alert("已更新");
+    };
+
+    window.addSimple = (arrKey, k1, id1, k2, id2) => {
+      const v1 = document.getElementById(id1).value.trim();
+      if (!v1) return alert("請填寫名稱");
+      me.data[arrKey].push({ [k1]: v1, [k2]: document.getElementById(id2).value.trim() });
+      syncToFirebase(); renderAll(); renderAdminEditor();
+    };
+
+    window.updateSimple = (arrKey, i, k1, id1, k2, id2) => {
+      me.data[arrKey][i] = { [k1]: document.getElementById(id1).value.trim(), [k2]: document.getElementById(id2).value.trim() };
+      syncToFirebase(); renderAll(); alert("已更新");
+    };
+
+    window.delItem = (arrKey, i) => {
+      if (!confirm("確定刪除此筆資料？")) return;
+      me.data[arrKey].splice(i, 1);
+      syncToFirebase(); renderAll(); renderAdminEditor();
+    };
+
+    window.onDayChange = () => {
+      const day = document.getElementById("daySel").value;
+      document.getElementById("trDaySel").value = day;
       renderAll();
-      alert("已儲存");
     };
 
     window.showTab = (t) => {
@@ -294,6 +523,14 @@
       ).join("") : `<p class="muted">無符合住宿</p>`;
     };
 
+    window.renderTransport = () => {
+      const filterDay = document.getElementById("trDaySel").value;
+      const list = (me.data.transport || []).filter(t => filterDay === "ALL" || detectDay(t) === filterDay);
+      document.getElementById("trList").innerHTML = list.map(t =>
+        `<div class="row"><span class="badge">${detectDay(t)}</span><strong>${t.line}</strong><div class="muted" style="margin-top:4px;">${t.time}</div></div>`
+      ).join("") || `<p class="muted">此天尚無交通資料</p>`;
+    };
+
     window.uploadLoc = () => {
       if (!navigator.geolocation) return alert("不支援定位");
       document.getElementById("locMsg").textContent = "定位中...";
@@ -305,7 +542,7 @@
           lng: pos.coords.longitude,
           time: new Date().toLocaleTimeString("zh-TW", { hour12: false })
         };
-        set(ref(db, `trips/${encodeURIComponent(me.pass)}`), me.data).catch(() => {});
+        syncToFirebase();
         document.getElementById("locMsg").textContent = "已上傳位置";
         renderLoc();
       }, err => { document.getElementById("locMsg").textContent = err.message; });
@@ -328,16 +565,14 @@
       const it = (me.data.itinerary || []).filter(x => x.day === day);
       document.getElementById("itList").innerHTML = it.map(x =>
         `<div class="row"><span class="badge">${x.time}</span><strong>${x.title}</strong><div class="muted">${x.addr}</div><a href="${gmap(x.addr)}" target="_blank">地圖</a></div>`
-      ).join("") || `<p class="muted">無行程</p>`;
+      ).join("") || `<p class="muted">此日無行程</p>`;
       document.getElementById("fd-b").innerHTML = (me.data.bookedRestaurants || []).map(r =>
         `<div class="row"><span class="badge">${r.time||""}</span><strong>${r.name}</strong></div>`
       ).join("") || `<p class="muted">無排定餐廳</p>`;
       document.getElementById("st-b").innerHTML = (me.data.bookedHotels || []).map(h =>
         `<div class="row"><span class="badge">${h.date||""}</span><strong>${h.name}</strong></div>`
       ).join("") || `<p class="muted">無排定住宿</p>`;
-      document.getElementById("trList").innerHTML = (me.data.transport || []).map(t =>
-        `<div class="row"><strong>${t.line}</strong> ${t.time}</div>`
-      ).join("") || `<p class="muted">無交通資料</p>`;
+      renderTransport();
       document.getElementById("spList").innerHTML = (me.data.spots || []).map(s =>
         `<div class="row"><strong>${s.name}</strong><div class="muted">${s.desc}</div><div class="muted">${s.addr}</div><a href="${gmap(s.addr)}" target="_blank">地圖</a></div>`
       ).join("");
