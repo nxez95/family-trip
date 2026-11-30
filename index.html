@@ -8,25 +8,32 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; background: #f4f7fb; color: #1f2937; }
-    header { background: #1d6fd6; color: #fff; padding: 12px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    header { background: #1d6fd6; color: #fff; padding: 12px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 1000; }
     header h1 { margin: 0; font-size: 17px; }
-    .wrap { max-width: 980px; margin: 16px auto; padding: 0 12px 40px; }
+    .wrap { max-width: 980px; margin: 16px auto; padding: 0 12px 44px; }
     .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
     .login-card { max-width: 380px; margin: 40px auto; }
-    .row { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; margin-bottom: 8px; background: #fafcff; }
+    .row { border: 1px solid #e5e7eb; border-radius: 8px; padding: 11px; margin-bottom: 9px; background: #fafcff; }
     .tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; }
     .tab { padding: 8px 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-weight: 600; white-space: nowrap; }
     .tab.active { background: #1d6fd6; color: #fff; border-color: #1d6fd6; }
-    input, select { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 8px; box-sizing: border-box; font-size: 14px; }
+    input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 8px; box-sizing: border-box; font-size: 14px; font-family: inherit; }
     button { padding: 7px 12px; border-radius: 8px; border: none; background: #1d6fd6; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; }
     button.sec { background: #e2e8f0; color: #1e293b; }
     button.del { background: #fee2e2; color: #b91c1c; }
     .badge { display: inline-block; background: #e0f2fe; color: #0369a1; border-radius: 999px; padding: 2px 8px; font-size: 12px; margin-right: 6px; font-weight: 600; }
+    .badge-green { background: #dcfce7; color: #166534; }
     .muted { color: #6b7280; font-size: 13px; }
+    .note-box { background: #fffbeb; border-left: 3px solid #f59e0b; padding: 7px 10px; margin-top: 6px; border-radius: 4px; font-size: 13px; color: #374151; white-space: pre-wrap; }
+    .item-img { max-width: 100%; max-height: 260px; border-radius: 8px; margin-top: 8px; border: 1px solid #cbd5e1; cursor: zoom-in; display: block; }
     .hidden { display: none !important; }
-    #map { height: 320px; width: 100%; border-radius: 8px; margin: 8px 0; }
+    #map { height: 320px; width: 100%; border-radius: 8px; margin: 8px 0; z-index: 1; }
     .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
-    .edit-box { background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+    .edit-box { background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+    .center-banner { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 9px 12px; margin-bottom: 10px; font-size: 13px; color: #1e3a8a; }
+    /* 圖片放大檢視視窗 */
+    #imgModal { position: fixed; inset: 0; background: rgba(0,0,0,0.82); display: flex; align-items: center; justify-content: center; z-index: 2000; padding: 16px; }
+    #imgModal img { max-width: 96%; max-height: 92vh; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
   </style>
 </head>
 <body>
@@ -51,17 +58,18 @@
     </div>
 
     <div id="mainBox" class="hidden">
-      <!-- 全新友善後台資料管理 -->
+      <!-- 後台資料管理（支援備註與圖片上傳） -->
       <div id="adminBox" class="card hidden" style="border:2px solid #1d6fd6;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h3 style="margin:0;">後台資料管理（直接新增 / 修改 / 刪除）</h3>
+          <h3 style="margin:0;">後台資料管理（含備註與圖片上傳）</h3>
           <button class="sec" onclick="toggleAdmin()">關閉</button>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
-          <button class="sec" onclick="switchAdminCat('itinerary')">管理行程表</button>
-          <button class="sec" onclick="switchAdminCat('transport')">管理大眾交通</button>
-          <button class="sec" onclick="switchAdminCat('bookedRestaurants')">管理排定餐廳</button>
-          <button class="sec" onclick="switchAdminCat('bookedHotels')">管理排定住宿</button>
+          <button class="sec" onclick="switchAdminCat('itinerary')">1. 管理行程表</button>
+          <button class="sec" onclick="switchAdminCat('bookedRestaurants')">2-1. 管理排定餐廳</button>
+          <button class="sec" onclick="switchAdminCat('restaurants')">2-2. 管理推薦餐廳庫</button>
+          <button class="sec" onclick="switchAdminCat('bookedHotels')">3-1. 管理排定住宿</button>
+          <button class="sec" onclick="switchAdminCat('transport')">4-1. 管理大眾交通</button>
         </div>
         <div id="adminEditorArea"></div>
       </div>
@@ -93,7 +101,7 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
           <button class="sec" onclick="showFood('b')">2-1 排定餐廳</button>
           <button class="sec" onclick="showFood('s')">2-2 找尋美食</button>
-          <button class="sec" onclick="showFood('r')">2-3 50KM內隨機推薦</button>
+          <button class="sec" onclick="showFood('r')">2-3 50KM內智慧推薦</button>
         </div>
         <div id="fd-b"></div>
         <div id="fd-s" class="hidden">
@@ -118,9 +126,12 @@
           <div id="fdSearchList"></div>
         </div>
         <div id="fd-r" class="hidden">
-          <p class="muted" id="centerTxt"></p>
-          <button onclick="pick50km()">隨機推薦（目前行程50KM內）</button>
-          <div id="fdRandomBox" style="margin-top:10px;"></div>
+          <div id="foodCenterBanner" class="center-banner"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <button onclick="pick50km()">🎲 隨機推薦（目前推測位置 50KM 內）</button>
+            <button class="sec" onclick="refreshGPSAndRecalc()">📍 立即抓手機 GPS 重新計算</button>
+          </div>
+          <div id="fdRandomBox"></div>
         </div>
       </div>
 
@@ -156,7 +167,7 @@
         </div>
         <h3>4-1 大眾交通時間</h3>
         <div id="trList"></div>
-        <h3>4-2 個人即時位置上傳</h3>
+        <h3>4-2 個人即時位置上傳（同步作為 2-3 與 5 的中心基準）</h3>
         <button onclick="uploadLoc()">上傳我目前的位置</button>
         <span id="locMsg" class="muted" style="margin-left:8px;"></span>
         <div id="map"></div>
@@ -165,10 +176,19 @@
 
       <!-- 5. 附近景點 -->
       <div id="p-sp" class="card hidden">
-        <h2 style="margin-top:0;">5. 附近景點介紹</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <h2 style="margin:0;">5. 附近景點介紹（依目前位置/行程動態推薦）</h2>
+          <button class="sec" onclick="refreshGPSAndRecalc()">📍 更新目前 GPS 位置</button>
+        </div>
+        <div id="spotCenterBanner" class="center-banner"></div>
         <div id="spList"></div>
       </div>
     </div>
+  </div>
+
+  <!-- 圖片點擊放大燈箱 -->
+  <div id="imgModal" class="hidden" onclick="this.classList.add('hidden')">
+    <img id="imgModalSrc" src="" alt="放大圖片" />
   </div>
 
   <script type="module">
@@ -191,29 +211,33 @@
 
     const INIT = {
       itinerary: [
-        { day: "Day 1", time: "13:51", title: "台北車站出發 → 17:22 抵達台南車站（自強3000 165車次｜7車26、27、28）", addr: "台南車站", lat: 22.9971, lng: 120.2129 },
-        { day: "Day 1", time: "18:00", title: "入住台南嘉樂行旅 & 台南市區晚餐", addr: "台南市北區成功路2號13樓之1", lat: 22.9985, lng: 120.2111 },
-        { day: "Day 2", time: "09:23", title: "台南車站出發 → 09:47 抵達新左營（自強3000 191車次｜3車5、9、11）", addr: "新左營車站", lat: 22.6873, lng: 120.3075 },
-        { day: "Day 2", time: "10:30", title: "高鐵左營站轉乘墾丁快線 → 約 12:19 抵達海生館轉乘站", addr: "屏東縣車城鄉後灣路2號", lat: 22.0434, lng: 120.6996 },
-        { day: "Day 3", time: "10:31", title: "海生館轉乘站搭墾丁快線 → 11:20 抵達枋寮站", addr: "枋寮車站", lat: 22.3680, lng: 120.5951 },
-        { day: "Day 3", time: "13:23", title: "枋寮出發 → 18:15 抵達台北車站（自強3000 132車次｜12車18、20、23）", addr: "台北車站", lat: 25.0478, lng: 121.5170 }
+        { day: "Day 1", dateStr: "12-05", time: "13:51", title: "台北車站出發 → 17:22 抵達台南車站（自強3000 165車次｜7車26、27、28）", addr: "台南車站", lat: 22.9971, lng: 120.2129, note: "請提前 15 分鐘到台北車站月台候車。", image: "" },
+        { day: "Day 1", dateStr: "12-05", time: "18:00", title: "入住台南嘉樂行旅 & 台南市區晚餐", addr: "台南市北區成功路2號13樓之1", lat: 22.9985, lng: 120.2111, note: "出台南火車站前站步行約 3 分鐘可達。", image: "" },
+        { day: "Day 2", dateStr: "12-06", time: "09:23", title: "台南車站出發 → 09:47 抵達新左營（自強3000 191車次｜3車5、9、11）", addr: "新左營車站", lat: 22.6873, lng: 120.3075, note: "備案：09:54 161車次（10:18 抵達新左營）。", image: "" },
+        { day: "Day 2", dateStr: "12-06", time: "10:30", title: "高鐵左營站轉乘墾丁快線 → 約 12:19 抵達海生館轉乘站", addr: "屏東縣車城鄉後灣路2號", lat: 22.0434, lng: 120.6996, note: "使用 Taiwan PASS 兌換或刷電子票證上車。", image: "" },
+        { day: "Day 3", dateStr: "12-07", time: "10:31", title: "海生館轉乘站搭墾丁快線 → 11:20 抵達枋寮站", addr: "枋寮車站", lat: 22.3680, lng: 120.5951, note: "亦可搭 10:01 或 11:01 班次前往枋寮。", image: "" },
+        { day: "Day 3", dateStr: "12-07", time: "13:23", title: "枋寮出發 → 18:15 抵達台北車站（自強3000 132車次｜12車18、20、23）", addr: "台北車站", lat: 25.0478, lng: 121.5170, note: "午餐可在枋寮車站周邊先購買便當或小吃。", image: "" }
       ],
-      bookedRestaurants: [{ name: "台南在地晚餐（待排定）", time: "Day 1 18:30" }],
+      bookedRestaurants: [
+        { name: "台南在地晚餐（待排定）", time: "Day 1 18:30", note: "可從 2-2 台南推薦清單挑選步行可達店家。", image: "" }
+      ],
       restaurants: [
-        { name: "阿堂鹹粥", rating: 4.1, reviews: 8500, bowl500: true, cat: "小吃/在地", bud: "300以下", addr: "台南市中西區西門路一段728號", lat: 22.9904, lng: 120.1976 },
-        { name: "文章牛肉湯 安平總店", rating: 4.4, reviews: 18000, bowl500: true, cat: "小吃/在地", bud: "300以下", addr: "台南市安平區安平路300號", lat: 22.9986, lng: 120.1684 },
-        { name: "阿霞飯店", rating: 4.3, reviews: 5200, bowl500: true, cat: "海鮮/合菜", bud: "800以上", addr: "台南市中西區忠義路二段84巷7號", lat: 22.9935, lng: 120.2036 },
-        { name: "車城正黃家綠豆蒜", rating: 4.3, reviews: 4600, bowl500: false, cat: "小吃/在地", bud: "300以下", addr: "屏東縣車城鄉福安路3之36號", lat: 22.0736, lng: 120.7135 },
-        { name: "阿利海產", rating: 4.2, reviews: 3800, bowl500: false, cat: "海鮮/合菜", bud: "300-800", addr: "屏東縣恆春鎮砂尾路20-1號", lat: 21.9565, lng: 120.7358 }
+        { name: "阿堂鹹粥", rating: 4.1, reviews: 8500, bowl500: true, cat: "小吃/在地", bud: "300以下", addr: "台南市中西區西門路一段728號", lat: 22.9904, lng: 120.1976, note: "台南經典早午餐，虱目魚肚粥與油條。", image: "" },
+        { name: "文章牛肉湯 安平總店", rating: 4.4, reviews: 18000, bowl500: true, cat: "小吃/在地", bud: "300以下", addr: "台南市安平區安平路300號", lat: 22.9986, lng: 120.1684, note: "溫體牛肉湯附肉燥飯，排隊人潮較多。", image: "" },
+        { name: "阿霞飯店", rating: 4.3, reviews: 5200, bowl500: true, cat: "海鮮/合菜", bud: "800以上", addr: "台南市中西區忠義路二段84巷7號", lat: 22.9935, lng: 120.2036, note: "傳統台菜與紅蟳米糕，適合家庭聚餐。", image: "" },
+        { name: "鼎泰豐 新左營/巨蛋周邊", rating: 4.6, reviews: 9500, bowl500: false, cat: "小吃/在地", bud: "300-800", addr: "高雄市左營區博愛二路777號", lat: 22.6696, lng: 120.3025, note: "新左營轉乘時間充裕時可考慮。", image: "" },
+        { name: "車城正黃家綠豆蒜", rating: 4.3, reviews: 4600, bowl500: false, cat: "小吃/在地", bud: "300以下", addr: "屏東縣車城鄉福安路3之36號", lat: 22.0736, lng: 120.7135, note: "海生館轉乘車城福安宮必吃冰品。", image: "" },
+        { name: "阿利海產", rating: 4.2, reviews: 3800, bowl500: false, cat: "海鮮/合菜", bud: "300-800", addr: "屏東縣恆春鎮砂尾路20-1號", lat: 21.9565, lng: 120.7358, note: "新鮮海產快炒，距離海生館約 15 分鐘車程。", image: "" },
+        { name: "枋寮阿達漁港餐廳", rating: 4.2, reviews: 2100, bowl500: false, cat: "海鮮/合菜", bud: "300-800", addr: "屏東縣枋寮鄉中山路238號", lat: 22.3653, lng: 120.5912, note: "Day 3 搭火車前可在枋寮漁港旁享用午餐。", image: "" }
       ],
       bookedHotels: [
-        { name: "台南 嘉樂行旅（台南市北區成功路2號13樓之1）", date: "12/5 (Day 1)" },
-        { name: "墾丁 國立海洋生物博物館（夜宿海生館）", date: "12/6 (Day 2)" }
+        { name: "台南 嘉樂行旅", date: "12/5 (Day 1)", addr: "台南市北區成功路2號13樓之1", note: "入住時間 15:00 後，退房 11:00 前。", image: "" },
+        { name: "墾丁 國立海洋生物博物館（夜宿海生館）", date: "12/6 (Day 2)", addr: "屏東縣車城鄉後灣路2號", note: "請攜帶個人盥洗用具與保暖衣物（館內冷氣較強）。", image: "" }
       ],
       hotels: [
-        { name: "台南 嘉樂行旅", bud: "3000以下", addr: "台南市北區成功路2號13樓之1" },
-        { name: "台南晶英酒店", bud: "6000以上", addr: "台南市中西區和意路1號" },
-        { name: "墾丁 國立海洋生物博物館", bud: "3000-6000", addr: "屏東縣車城鄉後灣路2號" }
+        { name: "台南 嘉樂行旅", bud: "3000以下", addr: "台南市北區成功路2號13樓之1", note: "台南車站前站步行可達，交通便利。" },
+        { name: "台南晶英酒店", bud: "6000以上", addr: "台南市中西區和意路1號", note: "親子友善五星飯店，鄰近新光三越與藍晒圖。" },
+        { name: "墾丁 國立海洋生物博物館", bud: "3000-6000", addr: "屏東縣車城鄉後灣路2號", note: "含導覽與夜宿體驗行程。" }
       ],
       transport: [
         { day: "Day 1", line: "12/5 台鐵 自強(3000) 165車次（七堵→臺東）｜座位：7車26、27、28", time: "13:51 台北車站 → 17:22 台南車站（行駛 3小時31分）" },
@@ -224,9 +248,13 @@
         { day: "Day 3", line: "12/7 台鐵 自強(3000) 132車次（枋寮→七堵）｜座位：12車18、20、23", time: "13:23 枋寮 → 18:15 台北車站（行駛 4小時52分）" }
       ],
       spots: [
-        { name: "赤崁樓 & 台南北區周邊", desc: "距離台南車站與嘉樂行旅步行可達，適合第一天傍晚散步與吃小吃。", addr: "台南市中西區民族路二段212號" },
-        { name: "國立海洋生物博物館", desc: "台灣水域館、珊瑚王國館與世界水域館，12/6 夜宿體驗重點行程。", addr: "屏東縣車城鄉後灣路2號" },
-        { name: "車城福安宮", desc: "鄰近海生館轉乘站，可順道參拜與品嚐在地綠豆蒜。", addr: "屏東縣車城鄉福安路51號" }
+        { name: "赤崁樓 & 台南北區周邊", tag: "歷史文化", desc: "距離台南車站與嘉樂行旅步行可達，適合第一天傍晚散步與吃小吃。", addr: "台南市中西區民族路二段212號", lat: 22.9975, lng: 120.2025 },
+        { name: "藍晒圖文創園區", tag: "文創拍照", desc: "3D藍晒圖裝置藝術與特色小店，晚上點燈很有氣氛。", addr: "台南市南區西門路一段689巷12號", lat: 22.9866, lng: 120.1972 },
+        { name: "蓮池潭風景區（龍虎塔）", tag: "轉乘順遊", desc: "距離新左營車站步行約 10 分鐘，轉乘空檔可順遊。", addr: "高雄市左營區蓮潭路", lat: 22.6811, lng: 120.2968 },
+        { name: "國立海洋生物博物館", tag: "親子必訪", desc: "台灣水域館、珊瑚王國館與世界水域館，12/6 夜宿體驗重點行程。", addr: "屏東縣車城鄉後灣路2號", lat: 22.0434, lng: 120.6996 },
+        { name: "車城福安宮", tag: "在地信仰", desc: "鄰近海生館轉乘站，可順道參拜與品嚐在地綠豆蒜。", addr: "屏東縣車城鄉福安路51號", lat: 22.0731, lng: 120.7130 },
+        { name: "看海美術館（海口港）", tag: "海景藝文", desc: "距離車城海生館約 10 分鐘車程，純白建築與無敵海景。", addr: "屏東縣車城鄉海口路1-12號", lat: 22.0928, lng: 120.7138 },
+        { name: "枋寮鐵道藝術村", tag: "火車轉乘", desc: "就在枋寮火車站旁，Day 3 等自強號回台北前可輕鬆散步。", addr: "屏東縣枋寮鄉儲運路15號", lat: 22.3685, lng: 120.5955 }
       ],
       locations: {}
     };
@@ -241,6 +269,36 @@
       return 2 * r * Math.asin(Math.sqrt(x));
     };
 
+    window.openImgModal = (src) => {
+      document.getElementById("imgModalSrc").src = src;
+      document.getElementById("imgModal").classList.remove("hidden");
+    };
+
+    // 將選擇的圖片檔壓縮為 Base64 DataURL（限制寬度 900px 以確保 Firebase 同步流暢）
+    function compressImageFile(file) {
+      return new Promise((resolve, reject) => {
+        if (!file) return resolve("");
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 900;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.78));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
     function syncToFirebase() {
       set(ref(db, `trips/${encodeURIComponent(me.pass)}`), me.data).catch(() => {});
     }
@@ -253,6 +311,92 @@
       if (txt.includes("12/7")) return "Day 3";
       return "Day 1";
     }
+
+    // 核心智慧中心點推測：
+    // 1. 優先使用功能 4 中家人（優先自己，其次最近更新的家人）的即時 GPS 座標
+    // 2. 若無即時 GPS，依據「目前系統日期與時間」比對行程表推測目前所在位置
+    // 3. 若非旅遊日或尚未出發，則以使用者目前選取的 Day 第一筆行程為準
+    function getSmartCenter() {
+      const locs = me.data.locations || {};
+      const myLoc = locs[me.nick];
+      if (myLoc && typeof myLoc.lat === "number" && typeof myLoc.lng === "number") {
+        return {
+          lat: myLoc.lat,
+          lng: myLoc.lng,
+          label: `即時 GPS 定位（${myLoc.nick}｜${myLoc.time || "剛剛"}）`,
+          sourceType: "gps"
+        };
+      }
+      const allLocs = Object.values(locs).filter(x => typeof x.lat === "number" && typeof x.lng === "number");
+      if (allLocs.length > 0) {
+        const latest = allLocs[allLocs.length - 1];
+        return {
+          lat: latest.lat,
+          lng: latest.lng,
+          label: `家人即時 GPS 定位（${latest.nick}｜${latest.time || ""}）`,
+          sourceType: "gps"
+        };
+      }
+
+      // 依據目前日期 (MM-DD) 與時間 (HH:MM) 推測行程
+      const now = new Date();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      const todayMD = `${mm}-${dd}`;
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+      const itList = me.data.itinerary || [];
+      const todayItems = itList.filter(x => {
+        if (x.dateStr === todayMD) return true;
+        if (todayMD === "12-05" && x.day === "Day 1") return true;
+        if (todayMD === "12-06" && x.day === "Day 2") return true;
+        if (todayMD === "12-07" && x.day === "Day 3") return true;
+        return false;
+      });
+
+      if (todayItems.length > 0) {
+        let matched = todayItems[0];
+        for (const item of todayItems) {
+          const m = String(item.time || "").match(/(\d{1,2}):(\d{2})/);
+          if (m) {
+            const itemMin = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+            if (nowMinutes >= itemMin) matched = item;
+          }
+        }
+        return {
+          lat: matched.lat || 22.9971,
+          lng: matched.lng || 120.2129,
+          label: `依目前時間（${todayMD} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}）推測行程：${matched.title}`,
+          sourceType: "schedule"
+        };
+      }
+
+      // 若非旅遊日期，則依目前下拉選單所選天數的行程為中心
+      const selDay = document.getElementById("daySel")?.value || "Day 1";
+      const dayItem = itList.find(x => x.day === selDay && typeof x.lat === "number") || itList[0] || { title: "台南車站", lat: 22.9971, lng: 120.2129 };
+      return {
+        lat: dayItem.lat || 22.9971,
+        lng: dayItem.lng || 120.2129,
+        label: `依所選行程（${selDay}）推測：${dayItem.title}`,
+        sourceType: "schedule"
+      };
+    }
+
+    window.refreshGPSAndRecalc = () => {
+      if (!navigator.geolocation) return alert("此瀏覽器不支援 GPS 定位");
+      navigator.geolocation.getCurrentPosition(pos => {
+        me.data.locations = me.data.locations || {};
+        me.data.locations[me.nick] = {
+          nick: me.nick,
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          time: new Date().toLocaleTimeString("zh-TW", { hour12: false })
+        };
+        syncToFirebase();
+        renderAll();
+        alert("已取得最新 GPS 位置並重新計算周邊推薦！");
+      }, err => alert("定位失敗：" + err.message), { enableHighAccuracy: true, timeout: 10000 });
+    };
 
     window.login = () => {
       const nick = document.getElementById("nick").value.trim();
@@ -277,9 +421,11 @@
             ...structuredClone(INIT),
             ...val,
             itinerary: Array.isArray(val.itinerary) ? val.itinerary : structuredClone(INIT.itinerary),
+            restaurants: Array.isArray(val.restaurants) ? val.restaurants : structuredClone(INIT.restaurants),
             transport: Array.isArray(val.transport) ? val.transport : structuredClone(INIT.transport),
             bookedRestaurants: Array.isArray(val.bookedRestaurants) ? val.bookedRestaurants : [],
-            bookedHotels: Array.isArray(val.bookedHotels) ? val.bookedHotels : []
+            bookedHotels: Array.isArray(val.bookedHotels) ? val.bookedHotels : [],
+            spots: Array.isArray(val.spots) ? val.spots : structuredClone(INIT.spots)
           };
           document.getElementById("syncTxt").textContent = "已連線同步";
         } else {
@@ -310,15 +456,18 @@
       if (cat === "itinerary") {
         const list = me.data.itinerary || [];
         area.innerHTML = `
-          <h4>新增行程</h4>
+          <h4>+ 新增行程（可附備註與圖片）</h4>
           <div class="admin-grid">
             <select id="addItDay"><option value="Day 1">Day 1 (12/5)</option><option value="Day 2">Day 2 (12/6)</option><option value="Day 3">Day 3 (12/7)</option></select>
             <input id="addItTime" placeholder="時間（如 14:30）" />
             <input id="addItTitle" placeholder="行程內容" />
             <input id="addItAddr" placeholder="地點/地址" />
           </div>
+          <textarea id="addItNote" rows="2" placeholder="備註說明（例如：訂票代號、集合提醒）"></textarea>
+          <label class="muted">上傳圖片（QR Code / 時刻表 / 地圖）：</label>
+          <input type="file" id="addItImg" accept="image/*" />
           <button onclick="addItItem()">+ 新增此筆行程</button>
-          <h4 style="margin-top:14px;">現有行程列表（可直接修改後按儲存）</h4>
+          <h4 style="margin-top:16px;">現有行程列表（可直接修改或上傳圖片）</h4>
           ${list.map((x, i) => `
             <div class="edit-box">
               <div class="admin-grid">
@@ -331,22 +480,106 @@
                 <input id="itTitle_${i}" value="${x.title || ""}" />
                 <input id="itAddr_${i}" value="${x.addr || ""}" />
               </div>
+              <textarea id="itNote_${i}" rows="2" placeholder="備註">${x.note || ""}</textarea>
+              ${x.image ? `<img src="${x.image}" class="item-img" style="max-height:120px;margin-bottom:6px;" /><button class="del" style="margin-bottom:6px;" onclick="removeImg('itinerary', ${i})">移除此圖</button>` : ""}
+              <input type="file" id="itImg_${i}" accept="image/*" />
               <button onclick="updateItItem(${i})">儲存修改</button>
               <button class="del" onclick="delItem('itinerary', ${i})">刪除</button>
+            </div>
+          `).join("")}
+        `;
+      } else if (cat === "bookedRestaurants") {
+        const list = me.data.bookedRestaurants || [];
+        area.innerHTML = `
+          <h4>+ 新增 2-1 排定餐廳</h4>
+          <div class="admin-grid">
+            <input id="addRName" placeholder="餐廳名稱" />
+            <input id="addRTime" placeholder="用餐時段（如 Day 1 18:30）" />
+          </div>
+          <textarea id="addRNote" rows="2" placeholder="備註（訂位編號、必點菜色）"></textarea>
+          <label class="muted">上傳圖片（訂位截圖 / 菜單 / 地圖）：</label>
+          <input type="file" id="addRImg" accept="image/*" />
+          <button onclick="addMediaSimple('bookedRestaurants','name','addRName','time','addRTime','addRNote','addRImg')">+ 新增餐廳</button>
+          <h4 style="margin-top:16px;">現有排定餐廳</h4>
+          ${list.map((r, i) => `
+            <div class="edit-box">
+              <div class="admin-grid">
+                <input id="rName_${i}" value="${r.name || ""}" />
+                <input id="rTime_${i}" value="${r.time || ""}" />
+              </div>
+              <textarea id="rNote_${i}" rows="2" placeholder="備註">${r.note || ""}</textarea>
+              ${r.image ? `<img src="${r.image}" class="item-img" style="max-height:120px;margin-bottom:6px;" /><button class="del" style="margin-bottom:6px;" onclick="removeImg('bookedRestaurants', ${i})">移除此圖</button>` : ""}
+              <input type="file" id="rImg_${i}" accept="image/*" />
+              <button onclick="updateMediaSimple('bookedRestaurants',${i},'name','rName_${i}','time','rTime_${i}','rNote_${i}','rImg_${i}')">儲存修改</button>
+              <button class="del" onclick="delItem('bookedRestaurants', ${i})">刪除</button>
+            </div>
+          `).join("")}
+        `;
+      } else if (cat === "restaurants") {
+        const list = me.data.restaurants || [];
+        area.innerHTML = `
+          <h4>+ 新增 2-2/2-3 推薦美食庫</h4>
+          <div class="admin-grid">
+            <input id="addCandName" placeholder="餐廳名稱" />
+            <input id="addCandAddr" placeholder="地址" />
+            <select id="addCandCat"><option value="小吃/在地">小吃/在地</option><option value="海鮮/合菜">海鮮/合菜</option><option value="鍋物/燒肉">鍋物/燒肉</option></select>
+            <select id="addCandBud"><option value="300以下">300以下</option><option value="300-800">300-800</option><option value="800以上">800以上</option></select>
+          </div>
+          <textarea id="addCandNote" rows="2" placeholder="備註說明"></textarea>
+          <input type="file" id="addCandImg" accept="image/*" />
+          <button onclick="addCandRest()">+ 新增至推薦名單</button>
+          <h4 style="margin-top:16px;">現有推薦餐廳庫</h4>
+          ${list.map((r, i) => `
+            <div class="edit-box">
+              <strong>${r.name}</strong> <span class="muted">${r.addr || ""}</span>
+              <textarea id="candNote_${i}" rows="2" placeholder="備註">${r.note || ""}</textarea>
+              ${r.image ? `<img src="${r.image}" class="item-img" style="max-height:120px;margin-bottom:6px;" /><button class="del" style="margin-bottom:6px;" onclick="removeImg('restaurants', ${i})">移除此圖</button>` : ""}
+              <input type="file" id="candImg_${i}" accept="image/*" />
+              <button onclick="updateCandRest(${i})">儲存備註/圖片</button>
+              <button class="del" onclick="delItem('restaurants', ${i})">刪除</button>
+            </div>
+          `).join("")}
+        `;
+      } else if (cat === "bookedHotels") {
+        const list = me.data.bookedHotels || [];
+        area.innerHTML = `
+          <h4>+ 新增 3-1 排定住宿</h4>
+          <div class="admin-grid">
+            <input id="addHName" placeholder="飯店名稱" />
+            <input id="addHDate" placeholder="入住日期（如 12/5 Day 1）" />
+            <input id="addHAddr" placeholder="住宿地址" />
+          </div>
+          <textarea id="addHNote" rows="2" placeholder="備註（訂房代號、入住/退房規定）"></textarea>
+          <label class="muted">上傳圖片（訂房憑證 QR Code / 飯店地圖）：</label>
+          <input type="file" id="addHImg" accept="image/*" />
+          <button onclick="addHotelItem()">+ 新增住宿</button>
+          <h4 style="margin-top:16px;">現有排定住宿</h4>
+          ${list.map((h, i) => `
+            <div class="edit-box">
+              <div class="admin-grid">
+                <input id="hName_${i}" value="${h.name || ""}" />
+                <input id="hDate_${i}" value="${h.date || ""}" />
+                <input id="hAddr_${i}" value="${h.addr || ""}" />
+              </div>
+              <textarea id="hNote_${i}" rows="2" placeholder="備註">${h.note || ""}</textarea>
+              ${h.image ? `<img src="${h.image}" class="item-img" style="max-height:120px;margin-bottom:6px;" /><button class="del" style="margin-bottom:6px;" onclick="removeImg('bookedHotels', ${i})">移除此圖</button>` : ""}
+              <input type="file" id="hImg_${i}" accept="image/*" />
+              <button onclick="updateHotelItem(${i})">儲存修改</button>
+              <button class="del" onclick="delItem('bookedHotels', ${i})">刪除</button>
             </div>
           `).join("")}
         `;
       } else if (cat === "transport") {
         const list = me.data.transport || [];
         area.innerHTML = `
-          <h4>新增大眾交通班次</h4>
+          <h4>+ 新增 4-1 大眾交通班次</h4>
           <div class="admin-grid">
             <select id="addTrDay"><option value="Day 1">Day 1 (12/5)</option><option value="Day 2">Day 2 (12/6)</option><option value="Day 3">Day 3 (12/7)</option></select>
             <input id="addTrLine" placeholder="車次/路線與座位" />
             <input id="addTrTime" placeholder="發車與抵達時間" />
           </div>
           <button onclick="addTrItem()">+ 新增此筆交通</button>
-          <h4 style="margin-top:14px;">現有大眾交通列表</h4>
+          <h4 style="margin-top:16px;">現有大眾交通列表</h4>
           ${list.map((t, i) => {
             const d = detectDay(t);
             return `
@@ -365,74 +598,134 @@
             </div>`;
           }).join("")}
         `;
-      } else if (cat === "bookedRestaurants") {
-        const list = me.data.bookedRestaurants || [];
-        area.innerHTML = `
-          <h4>新增排定餐廳</h4>
-          <div class="admin-grid">
-            <input id="addRName" placeholder="餐廳名稱" />
-            <input id="addRTime" placeholder="用餐時段（如 Day 1 18:30）" />
-          </div>
-          <button onclick="addSimple('bookedRestaurants','name','addRName','time','addRTime')">+ 新增餐廳</button>
-          <h4 style="margin-top:14px;">現有排定餐廳</h4>
-          ${list.map((r, i) => `
-            <div class="edit-box">
-              <div class="admin-grid">
-                <input id="rName_${i}" value="${r.name || ""}" />
-                <input id="rTime_${i}" value="${r.time || ""}" />
-              </div>
-              <button onclick="updateSimple('bookedRestaurants',${i},'name','rName_${i}','time','rTime_${i}')">儲存修改</button>
-              <button class="del" onclick="delItem('bookedRestaurants', ${i})">刪除</button>
-            </div>
-          `).join("")}
-        `;
-      } else if (cat === "bookedHotels") {
-        const list = me.data.bookedHotels || [];
-        area.innerHTML = `
-          <h4>新增排定住宿</h4>
-          <div class="admin-grid">
-            <input id="addHName" placeholder="飯店名稱與地址" />
-            <input id="addHDate" placeholder="入住日期（如 12/5 Day 1）" />
-          </div>
-          <button onclick="addSimple('bookedHotels','name','addHName','date','addHDate')">+ 新增住宿</button>
-          <h4 style="margin-top:14px;">現有排定住宿</h4>
-          ${list.map((h, i) => `
-            <div class="edit-box">
-              <div class="admin-grid">
-                <input id="hName_${i}" value="${h.name || ""}" />
-                <input id="hDate_${i}" value="${h.date || ""}" />
-              </div>
-              <button onclick="updateSimple('bookedHotels',${i},'name','hName_${i}','date','hDate_${i}')">儲存修改</button>
-              <button class="del" onclick="delItem('bookedHotels', ${i})">刪除</button>
-            </div>
-          `).join("")}
-        `;
       }
     };
 
-    window.addItItem = () => {
+    window.removeImg = (arrKey, i) => {
+      me.data[arrKey][i].image = "";
+      syncToFirebase(); renderAll(); renderAdminEditor();
+    };
+
+    window.addItItem = async () => {
       const title = document.getElementById("addItTitle").value.trim();
       if (!title) return alert("請填寫行程內容");
+      const file = document.getElementById("addItImg").files[0];
+      const imgData = await compressImageFile(file);
+      const day = document.getElementById("addItDay").value;
+      const dateMap = { "Day 1": "12-05", "Day 2": "12-06", "Day 3": "12-07" };
       me.data.itinerary.push({
-        day: document.getElementById("addItDay").value,
+        day,
+        dateStr: dateMap[day] || "",
         time: document.getElementById("addItTime").value.trim() || "09:00",
         title,
         addr: document.getElementById("addItAddr").value.trim(),
         lat: 22.9971,
-        lng: 120.2129
+        lng: 120.2129,
+        note: document.getElementById("addItNote").value.trim(),
+        image: imgData
       });
       syncToFirebase(); renderAll(); renderAdminEditor();
     };
 
-    window.updateItItem = (i) => {
+    window.updateItItem = async (i) => {
+      const file = document.getElementById(`itImg_${i}`).files[0];
+      const newImg = file ? await compressImageFile(file) : (me.data.itinerary[i].image || "");
       me.data.itinerary[i] = {
         ...me.data.itinerary[i],
         day: document.getElementById(`itDay_${i}`).value,
         time: document.getElementById(`itTime_${i}`).value.trim(),
         title: document.getElementById(`itTitle_${i}`).value.trim(),
-        addr: document.getElementById(`itAddr_${i}`).value.trim()
+        addr: document.getElementById(`itAddr_${i}`).value.trim(),
+        note: document.getElementById(`itNote_${i}`).value.trim(),
+        image: newImg
       };
-      syncToFirebase(); renderAll(); alert("已更新");
+      syncToFirebase(); renderAll(); renderAdminEditor(); alert("已儲存更新");
+    };
+
+    window.addMediaSimple = async (arrKey, k1, id1, k2, id2, noteId, imgId) => {
+      const v1 = document.getElementById(id1).value.trim();
+      if (!v1) return alert("請填寫名稱");
+      const file = document.getElementById(imgId).files[0];
+      const imgData = await compressImageFile(file);
+      me.data[arrKey].push({
+        [k1]: v1,
+        [k2]: document.getElementById(id2).value.trim(),
+        note: document.getElementById(noteId).value.trim(),
+        image: imgData
+      });
+      syncToFirebase(); renderAll(); renderAdminEditor();
+    };
+
+    window.updateMediaSimple = async (arrKey, i, k1, id1, k2, id2, noteId, imgId) => {
+      const file = document.getElementById(imgId).files[0];
+      const newImg = file ? await compressImageFile(file) : (me.data[arrKey][i].image || "");
+      me.data[arrKey][i] = {
+        ...me.data[arrKey][i],
+        [k1]: document.getElementById(id1).value.trim(),
+        [k2]: document.getElementById(id2).value.trim(),
+        note: document.getElementById(noteId).value.trim(),
+        image: newImg
+      };
+      syncToFirebase(); renderAll(); renderAdminEditor(); alert("已儲存更新");
+    };
+
+    window.addCandRest = async () => {
+      const name = document.getElementById("addCandName").value.trim();
+      if (!name) return alert("請填寫餐廳名稱");
+      const file = document.getElementById("addCandImg").files[0];
+      const imgData = await compressImageFile(file);
+      const center = getSmartCenter();
+      me.data.restaurants.push({
+        name,
+        rating: 4.3,
+        reviews: 1500,
+        bowl500: false,
+        cat: document.getElementById("addCandCat").value,
+        bud: document.getElementById("addCandBud").value,
+        addr: document.getElementById("addCandAddr").value.trim(),
+        lat: center.lat,
+        lng: center.lng,
+        note: document.getElementById("addCandNote").value.trim(),
+        image: imgData
+      });
+      syncToFirebase(); renderAll(); renderAdminEditor();
+    };
+
+    window.updateCandRest = async (i) => {
+      const file = document.getElementById(`candImg_${i}`).files[0];
+      const newImg = file ? await compressImageFile(file) : (me.data.restaurants[i].image || "");
+      me.data.restaurants[i].note = document.getElementById(`candNote_${i}`).value.trim();
+      me.data.restaurants[i].image = newImg;
+      syncToFirebase(); renderAll(); renderAdminEditor(); alert("已儲存更新");
+    };
+
+    window.addHotelItem = async () => {
+      const name = document.getElementById("addHName").value.trim();
+      if (!name) return alert("請填寫飯店名稱");
+      const file = document.getElementById("addHImg").files[0];
+      const imgData = await compressImageFile(file);
+      me.data.bookedHotels.push({
+        name,
+        date: document.getElementById("addHDate").value.trim(),
+        addr: document.getElementById("addHAddr").value.trim(),
+        note: document.getElementById("addHNote").value.trim(),
+        image: imgData
+      });
+      syncToFirebase(); renderAll(); renderAdminEditor();
+    };
+
+    window.updateHotelItem = async (i) => {
+      const file = document.getElementById(`hImg_${i}`).files[0];
+      const newImg = file ? await compressImageFile(file) : (me.data.bookedHotels[i].image || "");
+      me.data.bookedHotels[i] = {
+        ...me.data.bookedHotels[i],
+        name: document.getElementById(`hName_${i}`).value.trim(),
+        date: document.getElementById(`hDate_${i}`).value.trim(),
+        addr: document.getElementById(`hAddr_${i}`).value.trim(),
+        note: document.getElementById(`hNote_${i}`).value.trim(),
+        image: newImg
+      };
+      syncToFirebase(); renderAll(); renderAdminEditor(); alert("已儲存更新");
     };
 
     window.addTrItem = () => {
@@ -455,18 +748,6 @@
       syncToFirebase(); renderAll(); alert("已更新");
     };
 
-    window.addSimple = (arrKey, k1, id1, k2, id2) => {
-      const v1 = document.getElementById(id1).value.trim();
-      if (!v1) return alert("請填寫名稱");
-      me.data[arrKey].push({ [k1]: v1, [k2]: document.getElementById(id2).value.trim() });
-      syncToFirebase(); renderAll(); renderAdminEditor();
-    };
-
-    window.updateSimple = (arrKey, i, k1, id1, k2, id2) => {
-      me.data[arrKey][i] = { [k1]: document.getElementById(id1).value.trim(), [k2]: document.getElementById(id2).value.trim() };
-      syncToFirebase(); renderAll(); alert("已更新");
-    };
-
     window.delItem = (arrKey, i) => {
       if (!confirm("確定刪除此筆資料？")) return;
       me.data[arrKey].splice(i, 1);
@@ -483,43 +764,94 @@
       document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.t === t));
       ["it","fd","st","tr","sp"].forEach(id => document.getElementById("p-" + id).classList.toggle("hidden", id !== t));
       if (t === "tr" && map) setTimeout(() => map.invalidateSize(), 120);
+      if (t === "fd" || t === "sp") renderAll();
     };
 
-    window.showFood = (s) => ["b","s","r"].forEach(x => document.getElementById("fd-" + x).classList.toggle("hidden", x !== s));
+    window.showFood = (s) => {
+      ["b","s","r"].forEach(x => document.getElementById("fd-" + x).classList.toggle("hidden", x !== s));
+      if (s === "r") updateCenterBanners();
+    };
     window.showStay = (s) => ["b","s"].forEach(x => document.getElementById("st-" + x).classList.toggle("hidden", x !== s));
+
+    function renderNoteAndImg(item) {
+      let html = "";
+      if (item.note) html += `<div class="note-box">備註：${item.note}</div>`;
+      if (item.image) html += `<img src="${item.image}" class="item-img" alt="附件圖片" onclick="openImgModal(this.src)" />`;
+      return html;
+    }
+
+    function updateCenterBanners() {
+      const center = getSmartCenter();
+      const badge = center.sourceType === "gps"
+        ? `<span class="badge badge-green">優先基準：即時 GPS 定位</span>`
+        : `<span class="badge">推測基準：目前時間與行程</span>`;
+      const text = `${badge}<strong>${center.label}</strong>（${center.lat.toFixed(4)}, ${center.lng.toFixed(4)}）`;
+      const fBanner = document.getElementById("foodCenterBanner");
+      const sBanner = document.getElementById("spotCenterBanner");
+      if (fBanner) fBanner.innerHTML = text;
+      if (sBanner) sBanner.innerHTML = text;
+    }
 
     window.renderFoodSearch = () => {
       const mode = document.getElementById("fMode").value;
       const cat = document.getElementById("fCat").value;
       const bud = document.getElementById("fBud").value;
-      const list = (me.data.restaurants || []).filter(r =>
-        (mode === "b500" ? r.bowl500 : (r.rating >= 4 && r.reviews >= 1000)) &&
-        (cat === "全部" || r.cat === cat) &&
-        (bud === "全部" || r.bud === bud)
-      );
+      const center = getSmartCenter();
+      const list = (me.data.restaurants || [])
+        .map(r => ({
+          ...r,
+          d: (typeof r.lat === "number" && typeof r.lng === "number") ? distKm(center.lat, center.lng, r.lat, r.lng) : null
+        }))
+        .filter(r =>
+          (mode === "b500" ? r.bowl500 : (r.rating >= 4 && r.reviews >= 1000)) &&
+          (cat === "全部" || r.cat === cat) &&
+          (bud === "全部" || r.bud === bud)
+        );
       document.getElementById("fdSearchList").innerHTML = list.length ? list.map(r =>
-        `<div class="row"><strong>${r.name}</strong> <span class="badge">${r.rating}★ (${r.reviews})</span>${r.bowl500?'<span class="badge">500碗</span>':''}<span class="badge">${r.bud}</span><div class="muted">${r.addr}</div><a href="${gmap(r.addr)}" target="_blank">地圖</a></div>`
+        `<div class="row">
+          <strong>${r.name}</strong>
+          <span class="badge">${r.rating}★ (${r.reviews})</span>
+          ${r.bowl500 ? '<span class="badge">500碗</span>' : ''}
+          <span class="badge">${r.bud}</span>
+          ${r.d !== null ? `<span class="badge badge-green">距目前基準 ${r.d.toFixed(1)} km</span>` : ''}
+          <div class="muted">${r.addr}</div>
+          ${renderNoteAndImg(r)}
+          <div style="margin-top:6px;"><a href="${gmap(r.addr || r.name)}" target="_blank">開啟 Google 地圖</a></div>
+        </div>`
       ).join("") : `<p class="muted">無符合餐廳</p>`;
     };
 
     window.pick50km = () => {
-      const day = document.getElementById("daySel").value;
-      const center = (me.data.itinerary || []).find(x => x.day === day) || me.data.itinerary[0];
-      document.getElementById("centerTxt").textContent = `中心：${center.title}（50KM內）`;
+      updateCenterBanners();
+      const center = getSmartCenter();
       const near = (me.data.restaurants || [])
+        .filter(r => typeof r.lat === "number" && typeof r.lng === "number")
         .map(r => ({ ...r, d: distKm(center.lat, center.lng, r.lat, r.lng) }))
         .filter(r => r.d <= 50);
       const box = document.getElementById("fdRandomBox");
-      if (!near.length) return box.innerHTML = `<p class="muted">50KM內無候選餐廳</p>`;
+      if (!near.length) return box.innerHTML = `<p class="muted">目前位置（${center.label}）半徑 50KM 內尚無候選餐廳。</p>`;
       const pick = near[Math.floor(Math.random() * near.length)];
-      box.innerHTML = `<div class="row"><span class="badge">${pick.d.toFixed(1)} km</span><strong>${pick.name}</strong><div class="muted">${pick.addr}</div><a href="${gmap(pick.addr)}" target="_blank">地圖</a></div>`;
+      box.innerHTML = `
+        <div class="row" style="border:2px solid #1d6fd6;">
+          <span class="badge badge-green">距離 ${pick.d.toFixed(1)} km</span>
+          <span class="badge">${pick.rating}★ (${pick.reviews})</span>
+          <strong>${pick.name}</strong>
+          <div class="muted">${pick.cat}｜預算：${pick.bud}｜${pick.addr}</div>
+          ${renderNoteAndImg(pick)}
+          <div style="margin-top:6px;"><a href="${gmap(pick.addr || pick.name)}" target="_blank">開啟 Google 地圖導航</a></div>
+        </div>`;
     };
 
     window.renderHotelSearch = () => {
       const bud = document.getElementById("hBud").value;
       const list = (me.data.hotels || []).filter(h => bud === "全部" || h.bud === bud);
       document.getElementById("stSearchList").innerHTML = list.length ? list.map(h =>
-        `<div class="row"><strong>${h.name}</strong> <span class="badge">${h.bud}</span><div class="muted">${h.addr}</div><a href="${gmap(h.addr)}" target="_blank">地圖</a></div>`
+        `<div class="row">
+          <strong>${h.name}</strong> <span class="badge">${h.bud}</span>
+          <div class="muted">${h.addr}</div>
+          ${renderNoteAndImg(h)}
+          <div style="margin-top:6px;"><a href="${gmap(h.addr || h.name)}" target="_blank">查看地圖</a></div>
+        </div>`
       ).join("") : `<p class="muted">無符合住宿</p>`;
     };
 
@@ -543,9 +875,9 @@
           time: new Date().toLocaleTimeString("zh-TW", { hour12: false })
         };
         syncToFirebase();
-        document.getElementById("locMsg").textContent = "已上傳位置";
-        renderLoc();
-      }, err => { document.getElementById("locMsg").textContent = err.message; });
+        document.getElementById("locMsg").textContent = "已上傳位置（已同步更新推薦中心點）";
+        renderAll();
+      }, err => { document.getElementById("locMsg").textContent = err.message; }, { enableHighAccuracy: true, timeout: 10000 });
     };
 
     function renderLoc() {
@@ -560,22 +892,61 @@
       ).join("") : `<p class="muted">尚無位置資料</p>`;
     }
 
+    function renderSpots() {
+      updateCenterBanners();
+      const center = getSmartCenter();
+      const list = (me.data.spots || [])
+        .map(s => ({
+          ...s,
+          d: (typeof s.lat === "number" && typeof s.lng === "number") ? distKm(center.lat, center.lng, s.lat, s.lng) : 999
+        }))
+        .filter(s => s.d <= 50)
+        .sort((a, b) => a.d - b.d);
+
+      document.getElementById("spList").innerHTML = list.length ? list.map(s =>
+        `<div class="row">
+          <strong>${s.name}</strong>
+          <span class="badge">${s.tag || "周邊景點"}</span>
+          <span class="badge badge-green">距離 ${s.d.toFixed(1)} km</span>
+          <div style="margin:4px 0;">${s.desc || ""}</div>
+          <div class="muted">${s.addr || ""}</div>
+          ${renderNoteAndImg(s)}
+          <div style="margin-top:6px;"><a href="${gmap(s.addr || s.name)}" target="_blank">開啟 Google 地圖導航</a></div>
+        </div>`
+      ).join("") : `<p class="muted">目前位置（${center.label}）半徑 50 公里內暫無預設景點資料。</p>`;
+    }
+
     function renderAll() {
+      updateCenterBanners();
       const day = document.getElementById("daySel").value;
       const it = (me.data.itinerary || []).filter(x => x.day === day);
       document.getElementById("itList").innerHTML = it.map(x =>
-        `<div class="row"><span class="badge">${x.time}</span><strong>${x.title}</strong><div class="muted">${x.addr}</div><a href="${gmap(x.addr)}" target="_blank">地圖</a></div>`
+        `<div class="row">
+          <span class="badge">${x.time}</span><strong>${x.title}</strong>
+          <div class="muted">${x.addr || ""}</div>
+          ${renderNoteAndImg(x)}
+          <div style="margin-top:6px;"><a href="${gmap(x.addr || x.title)}" target="_blank">開啟 Google 地圖</a></div>
+        </div>`
       ).join("") || `<p class="muted">此日無行程</p>`;
+
       document.getElementById("fd-b").innerHTML = (me.data.bookedRestaurants || []).map(r =>
-        `<div class="row"><span class="badge">${r.time||""}</span><strong>${r.name}</strong></div>`
+        `<div class="row">
+          <span class="badge">${r.time || "已排定"}</span><strong>${r.name}</strong>
+          ${renderNoteAndImg(r)}
+        </div>`
       ).join("") || `<p class="muted">無排定餐廳</p>`;
+
       document.getElementById("st-b").innerHTML = (me.data.bookedHotels || []).map(h =>
-        `<div class="row"><span class="badge">${h.date||""}</span><strong>${h.name}</strong></div>`
+        `<div class="row">
+          <span class="badge">${h.date || "已排定"}</span><strong>${h.name}</strong>
+          <div class="muted">${h.addr || ""}</div>
+          ${renderNoteAndImg(h)}
+          ${h.addr ? `<div style="margin-top:6px;"><a href="${gmap(h.addr)}" target="_blank">查看飯店地圖</a></div>` : ""}
+        </div>`
       ).join("") || `<p class="muted">無排定住宿</p>`;
+
       renderTransport();
-      document.getElementById("spList").innerHTML = (me.data.spots || []).map(s =>
-        `<div class="row"><strong>${s.name}</strong><div class="muted">${s.desc}</div><div class="muted">${s.addr}</div><a href="${gmap(s.addr)}" target="_blank">地圖</a></div>`
-      ).join("");
+      renderSpots();
       renderFoodSearch();
       renderHotelSearch();
       renderLoc();
